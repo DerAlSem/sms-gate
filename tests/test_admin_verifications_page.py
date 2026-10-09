@@ -6,6 +6,10 @@ route that places no message — flash_call dials, tg_user writes to a messenger
 invisible at any click: there is no row to expand. This page is the whole list, codes
 and all vendors' references, reached without a single message existing.
 
+The rungs sit behind a click on the row (SG-46, the owner's choice): the list answers
+"whose login, when, by which route", and the expansion answers "what did each rung do,
+what did it cost" — the same split the SMS list makes between a row and its conversation.
+
 The two traps of the sibling file are guarded here too: the code must never reach the
 screen, and the cost is printed as recorded (a refund already zeroed it).
 """
@@ -76,7 +80,7 @@ async def _carried(vid: int, *, route: str, vendor_ref: str, cost: float) -> Non
                                    vendor_ref=vendor_ref, cost=cost)
 
 
-def test_a_flash_call_verification_is_visible_with_no_message_at_all():
+def test_a_flash_call_verification_is_listed_with_no_message_at_all():
     """The owner's case 09.10: verification 127, rung 132 carried at 0.8 ₽, and the
     messages page could not show it — flash_call writes no SMS row to expand."""
     async def body():
@@ -89,17 +93,51 @@ def test_a_flash_call_verification_is_visible_with_no_message_at_all():
         html = await _page()
         assert _anchor(vid) in html, "the verification is not on the page"
         assert PHONE in html, "the number the verification is about is not shown"
-        assert "flash_call" in html, "the route is not shown"
-        assert ladder.CARRIED in html, "the vendor's outcome is not shown"
-        assert "uc-57415246" in html, "the vendor's own reference is not shown"
-        assert "0.8" in html, "what the rung cost is not shown"
+        assert "flash_call" in html, "the selected route is not shown"
         assert "confirmed" in html
+    _run(body)
+
+
+def test_the_rungs_of_a_verification_are_behind_the_click():
+    """A row carries the facts of the verification; the rungs — outcome, reason, the
+    vendor's reference, the cost — appear when that row is opened, and only then."""
+    async def body():
+        await _app_row()
+        vid = await _verification()
+        await _carried(vid, route="flash_call", vendor_ref="uc-57415246", cost=0.8)
+
+        collapsed = await _page()
+        assert _anchor(vid) in collapsed, "positive control: the row is rendered"
+        assert "uc-57415246" not in collapsed, "the vendor reference shows without a click"
+        assert ladder.CARRIED not in collapsed, "a rung outcome shows without a click"
+        assert "0.8" not in collapsed, "a rung cost shows without a click"
+
+        opened = await _page(open=str(vid))
+        assert ladder.CARRIED in opened, "the vendor's outcome is not shown when opened"
+        assert "uc-57415246" in opened, "the vendor's own reference is not shown when opened"
+        assert "0.8" in opened, "what the rung cost is not shown when opened"
+    _run(body)
+
+
+def test_opening_one_verification_shows_only_its_rungs():
+    async def body():
+        await _app_row()
+        mine = await _verification()
+        await _carried(mine, route="flash_call", vendor_ref="uc-mine", cost=0.8)
+        theirs = await _verification(OTHER, code="111112")
+        await _carried(theirs, route="tg_user", vendor_ref="tg-theirs", cost=0.07)
+
+        html = await _page(open=str(mine))
+        assert _anchor(mine) in html and _anchor(theirs) in html
+        assert "uc-mine" in html
+        assert "tg-theirs" not in html, "another verification's rung is in this expansion"
     _run(body)
 
 
 def test_verifications_of_every_route_are_listed_alike():
     """Visibility must not depend on the route writing messages: the messenger rung and
-    the SMS rung stand next to the call rung on the same page, rungs and all."""
+    the SMS rung stand next to the call rung on the same page, whatever their rungs
+    say once opened."""
     async def body():
         await _app_row()
         flash = await _verification(PHONE)
@@ -112,19 +150,21 @@ def test_verifications_of_every_route_are_listed_alike():
         html = await _page()
         for vid in (flash, tg, sms):
             assert _anchor(vid) in html, f"verification {vid} is not on the page"
-        assert "tg_user" in html and "sms_out" in html and "flash_call" in html
+        for route in ("flash_call", "tg_user", "sms_out"):
+            assert route in html, f"a verification of route {route} lost its selected route"
     _run(body)
 
 
-def test_a_verification_with_no_rung_yet_is_listed_too():
+def test_a_verification_with_no_rung_yet_says_so_when_opened():
     """A verification exists from the moment it is created, before anything is placed —
-    the page must not wait for a rung to show the person's login attempt."""
+    opening it must say no rung was attempted, not an empty expansion."""
     async def body():
         await _app_row()
         vid = await _verification()
-        html = await _page()
+        html = await _page(open=str(vid))
         assert _anchor(vid) in html
         assert "pending" in html
+        assert "Ни один рунг не начат" in html
     _run(body)
 
 
@@ -134,9 +174,9 @@ def test_the_code_is_on_no_screen():
     async def body():
         await _app_row()
         vid = await _verification()
-        html = await _page()
-        assert _anchor(vid) in html, "positive control: the verification must be rendered"
-        assert CODE not in html, "the code reached the screen"
+        for html in (await _page(), await _page(open=str(vid))):
+            assert _anchor(vid) in html, "positive control: the verification must be rendered"
+            assert CODE not in html, "the code reached the screen"
     _run(body)
 
 
@@ -175,4 +215,26 @@ def test_the_phone_filter_and_the_period_bound_the_list():
 
         html = await _page(period="all")
         assert _anchor(mine) in html and _anchor(theirs) in html
+    _run(body)
+
+
+def test_the_records_counter_declines_in_russian():
+    """SG-46: the counter used to read «1 записей» — the ru catalog had no plural forms
+    for it and the templates never asked for them. Both had to change together: a
+    pluralized block is an ngettext call, and an ngettext call against a catalog with
+    one msgstr renders nothing at all."""
+    async def body():
+        await _app_row()
+        one = await _verification(PHONE)
+        two = await _verification(OTHER, code="111115")
+        three = await _verification(OTHER, code="111116")
+        more = []
+        for n in range(3):
+            more.append(await _verification("+7999000110" + str(n), code=f"22222{n}"))
+
+        assert "1 запись" in await _page(phone=PHONE[-4:])
+        assert _anchor(one) in await _page(phone=PHONE[-4:])
+        assert "2 записи" in await _page(phone=OTHER[-4:])
+        assert "6 записей" in await _page()
+        assert len(more) == 3
     _run(body)

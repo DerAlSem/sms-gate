@@ -1,0 +1,23 @@
+{# One rung as a table row: route, the vendor's outcome with its reason, the vendor's
+   own reference, the cost as recorded, the refund mark, when it began.
+
+   A macro rather than a block because two tables lay these cells out differently — the
+   messages panel merges them into a per-verification table with rowspans, the
+   verifications page renders them under the row that was opened — while the cells
+   themselves are the same six, and a difference introduced into one copy only would
+   be exactly the kind of drift nobody reviews for.
+
+   The cost is printed as recorded: a refund zeroes it, and a gross figure beside it
+   would put back the asterisk that removing it was meant to retire. #}
+{% macro rung_row(r) %}
+<tr>
+  <td><code>{{ r.route }}</code></td>
+  <td>{{ r.outcome or '—' }}{% if r.reason %}<br><span class="muted" style="font-size:11px;">{{ r.reason }}</span>{% endif %}</td>
+  <td class="muted">{{ r.vendor_ref or '—' }}</td>
+  <td>{% if r.cost is none %}—{% else %}{{ r.cost }}{% endif %}</td>
+  <td>{% if r.refunded %}{% trans %}yes{% endtrans %}{% else %}—{% endif %}</td>
+  {# nowrap: a timestamp broken across three lines by a narrow column reads as a
+     broken value rather than a long one. #}
+  <td class="muted" style="white-space:nowrap;">{{ r.started_at | msk }}</td>
+</tr>
+{% endmacro %}

@@ -342,6 +342,7 @@ async def admin_verifications(
     period: str | None = None,
     phone: str | None = None,
     page: int = 1,
+    open: str | None = None,
     _: str = Depends(admin_auth),
 ):
     """Every number's verifications, on a page of their own.
@@ -349,8 +350,9 @@ async def admin_verifications(
     The messages view reaches a verification through its number's SMS row, which works
     only while a route that writes messages exists: flash_call dials and tg_user writes
     to a messenger, so a verification carried by either is invisible at any click —
-    there is no row to expand. This page lists verifications whatever their route did,
-    rungs and vendor references and costs included (SG-45).
+    there is no row to expand. This page lists verifications whatever their route did
+    (SG-45); their rungs — outcome, vendor reference, cost — sit behind a click on the
+    row, the split the owner chose over showing every rung at once (SG-46).
     """
     period = periods.resolve(period)
     page = max(page, 1)
@@ -359,9 +361,16 @@ async def admin_verifications(
     rows = await queries.list_verifications_page(period, phone, PAGE_SIZE, offset)
     total = await queries.count_verifications_page(period, phone)
     pages = (total + PAGE_SIZE - 1) // PAGE_SIZE
-    # One query for the whole page rather than one per verification — the same economy
-    # the expanded message row makes.
-    rungs = await queries.rungs_for_verifications([v["id"] for v in rows])
+
+    # Expansion is addressed by a row on the page, like the SMS view's `open` key: an
+    # `open` naming a verification this filter set did not list renders nothing open
+    # rather than pulling a row in from outside the window.
+    open_id = int(open) if open and open.isdigit() else 0
+    if open_id not in {v["id"] for v in rows}:
+        open_id = 0
+    # Rungs are fetched for the one open row only — the collapsed rows never render
+    # them, so the whole page costs one rung query at most.
+    rungs = await queries.verification_rungs(open_id) if open_id else []
 
     return render(
         "verifications.html",
@@ -369,11 +378,12 @@ async def admin_verifications(
         {
             "verifications": rows,
             "rungs": rungs,
+            "open_id": open_id,
             "period": period,
             "periods": periods.PERIODS,
             "period_links": {
                 p: "/admin/verifications"
-                + _view_query(period=p, phone=phone or "")
+                + _view_query(period=p, phone=phone or "", open=open or "")
                 for p in periods.PERIODS
             },
             "phone": phone or "",

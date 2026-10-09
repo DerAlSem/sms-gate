@@ -1022,6 +1022,10 @@ msgstr "СМС"
 msgid "Verifications"
 msgstr "Верификации"
 
+#: app/admin/templates/verifications.html:48
+msgid "Rungs of this verification"
+msgstr "Рунги этой верификации"
+
 #: app/admin/templates/base.html:92
 msgid "Blacklist"
 msgstr "Чёрный список"
@@ -1131,10 +1135,13 @@ msgstr "Исходящие"
 msgid "Inbound"
 msgstr "Входящие"
 
-#: app/admin/templates/messages.html:46
+#: app/admin/templates/messages.html:46 app/admin/templates/verifications.html:15
 #, python-format
-msgid "%(count)s records"
-msgstr "%(count)s записей"
+msgid "%(count)s record"
+msgid_plural "%(count)s records"
+msgstr[0] "%(count)s запись"
+msgstr[1] "%(count)s записи"
+msgstr[2] "%(count)s записей"
 
 #: app/admin/templates/messages.html:53 app/admin/templates/ranges.html:9
 #: app/admin/templates/settings.html:225 app/admin/templates/stats.html:61

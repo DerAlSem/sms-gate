@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-09 14:48+0300\n"
+"POT-Creation-Date: 2026-10-09 19:34+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -666,54 +666,8 @@ msgstr ""
 msgid "All time"
 msgstr ""
 
-#: app/admin/templates/_verifications_table.html:15
-#: app/admin/templates/blacklist.html:6 app/admin/templates/messages.html:27
-#: app/admin/templates/messages.html:53
-#: app/admin/templates/verifications.html:13
-msgid "Phone"
-msgstr ""
-
-#: app/admin/templates/_verifications_table.html:16
-#: app/admin/templates/stats.html:125
-msgid "Application"
-msgstr ""
-
-#: app/admin/templates/_verifications_table.html:17
-#: app/admin/templates/messages.html:54
-msgid "Status"
-msgstr ""
-
-#: app/admin/templates/_verifications_table.html:18
-msgid "Proved by"
-msgstr ""
-
-#: app/admin/templates/_verifications_table.html:19
-msgid "Rung"
-msgstr ""
-
-#: app/admin/templates/_verifications_table.html:20
-msgid "Vendor outcome"
-msgstr ""
-
-#: app/admin/templates/_verifications_table.html:21
-msgid "Vendor reference"
-msgstr ""
-
-#: app/admin/templates/_verifications_table.html:22
-msgid "Cost"
-msgstr ""
-
-#: app/admin/templates/_verifications_table.html:23
-#: app/admin/templates/stats.html:98
-msgid "Refunded"
-msgstr ""
-
-#: app/admin/templates/_verifications_table.html:24
-msgid "Started"
-msgstr ""
-
-#: app/admin/templates/_verifications_table.html:46
-#: app/admin/templates/_verifications_table.html:62
+#: app/admin/templates/_rung_cells.html:18
+#: app/admin/templates/_verifications_table.html:45
 #: app/admin/templates/app_detail.html:12
 #: app/admin/templates/app_detail.html:14 app/admin/templates/apps.html:36
 #: app/admin/templates/apps.html:43 app/admin/templates/apps.html:44
@@ -721,7 +675,54 @@ msgstr ""
 msgid "yes"
 msgstr ""
 
-#: app/admin/templates/_verifications_table.html:53
+#: app/admin/templates/_verifications_table.html:14
+#: app/admin/templates/stats.html:125 app/admin/templates/verifications.html:26
+msgid "Application"
+msgstr ""
+
+#: app/admin/templates/_verifications_table.html:15
+#: app/admin/templates/messages.html:54
+#: app/admin/templates/verifications.html:27
+msgid "Status"
+msgstr ""
+
+#: app/admin/templates/_verifications_table.html:16
+#: app/admin/templates/verifications.html:29
+msgid "Proved by"
+msgstr ""
+
+#: app/admin/templates/_verifications_table.html:17
+#: app/admin/templates/verifications.html:59
+msgid "Rung"
+msgstr ""
+
+#: app/admin/templates/_verifications_table.html:18
+#: app/admin/templates/verifications.html:60
+msgid "Vendor outcome"
+msgstr ""
+
+#: app/admin/templates/_verifications_table.html:19
+#: app/admin/templates/verifications.html:61
+msgid "Vendor reference"
+msgstr ""
+
+#: app/admin/templates/_verifications_table.html:20
+#: app/admin/templates/verifications.html:62
+msgid "Cost"
+msgstr ""
+
+#: app/admin/templates/_verifications_table.html:21
+#: app/admin/templates/stats.html:98 app/admin/templates/verifications.html:63
+msgid "Refunded"
+msgstr ""
+
+#: app/admin/templates/_verifications_table.html:22
+#: app/admin/templates/verifications.html:64
+msgid "Started"
+msgstr ""
+
+#: app/admin/templates/_verifications_table.html:49
+#: app/admin/templates/verifications.html:71
 msgid "No rung was attempted"
 msgstr ""
 
@@ -1026,6 +1027,13 @@ msgid ""
 "held."
 msgstr ""
 
+#: app/admin/templates/blacklist.html:6 app/admin/templates/messages.html:27
+#: app/admin/templates/messages.html:53
+#: app/admin/templates/verifications.html:15
+#: app/admin/templates/verifications.html:25
+msgid "Phone"
+msgstr ""
+
 #: app/admin/templates/blacklist.html:6
 msgid "Failures"
 msgstr ""
@@ -1087,7 +1095,7 @@ msgid "— any status —"
 msgstr ""
 
 #: app/admin/templates/messages.html:34
-#: app/admin/templates/verifications.html:14
+#: app/admin/templates/verifications.html:16
 msgid "Filter"
 msgstr ""
 
@@ -1104,10 +1112,12 @@ msgid "Inbound"
 msgstr ""
 
 #: app/admin/templates/messages.html:46
-#: app/admin/templates/verifications.html:15
+#: app/admin/templates/verifications.html:17
 #, python-format
-msgid "%(count)s records"
-msgstr ""
+msgid "%(count)s record"
+msgid_plural "%(count)s records"
+msgstr[0] ""
+msgstr[1] ""
 
 #: app/admin/templates/messages.html:53 app/admin/templates/ranges.html:9
 #: app/admin/templates/settings.html:225 app/admin/templates/stats.html:61
@@ -1120,6 +1130,7 @@ msgid "Text"
 msgstr ""
 
 #: app/admin/templates/messages.html:55
+#: app/admin/templates/verifications.html:30
 msgid "Created"
 msgstr ""
 
@@ -1146,6 +1157,7 @@ msgid "last %(shown)s of %(total)s"
 msgstr ""
 
 #: app/admin/templates/messages.html:99
+#: app/admin/templates/verifications.html:53
 msgid "collapse"
 msgstr ""
 
@@ -1165,28 +1177,28 @@ msgstr ""
 msgid "Verifications for this number"
 msgstr ""
 
-#: app/admin/templates/messages.html:151
+#: app/admin/templates/messages.html:150
 msgid "Reply"
 msgstr ""
 
-#: app/admin/templates/messages.html:152
+#: app/admin/templates/messages.html:151
 msgid "Send"
 msgstr ""
 
-#: app/admin/templates/messages.html:160
+#: app/admin/templates/messages.html:159
 msgid "Remove from blacklist"
 msgstr ""
 
-#: app/admin/templates/messages.html:161
+#: app/admin/templates/messages.html:160
 msgid "Add to blacklist"
 msgstr ""
 
-#: app/admin/templates/messages.html:167
+#: app/admin/templates/messages.html:166
 msgid "This sender is not a phone number — no reply, no blacklist."
 msgstr ""
 
-#: app/admin/templates/messages.html:173
-#: app/admin/templates/verifications.html:26
+#: app/admin/templates/messages.html:172
+#: app/admin/templates/verifications.html:79
 msgid "No records"
 msgstr ""
 
@@ -1479,7 +1491,7 @@ msgstr ""
 msgid "What verifications cost"
 msgstr ""
 
-#: app/admin/templates/stats.html:95
+#: app/admin/templates/stats.html:95 app/admin/templates/verifications.html:28
 msgid "Route"
 msgstr ""
 
@@ -1525,5 +1537,9 @@ msgstr ""
 
 #: app/admin/templates/stats.html:168
 msgid "No entry has been seen in force yet"
+msgstr ""
+
+#: app/admin/templates/verifications.html:52
+msgid "Rungs of this verification"
 msgstr ""
 

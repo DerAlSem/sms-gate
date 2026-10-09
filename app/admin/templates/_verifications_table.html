@@ -1,18 +1,16 @@
-{# A verification and every rung attempted for it, one header row with the rungs as
-   sub-rows. Shared by the messages view (under one number's expanded row, no phone
-   column — the number is the context there) and the verifications page (many numbers,
-   with_phone=true — the number is the question there).
+{# One number's verifications, each with every rung attempted for it — the panel the
+   messages view renders under a number's expanded row. The rung rows come from the
+   shared `_rung_cells` macro; the verifications page lays the same cells out its own
+   way (under the row that was opened) and is not built here.
 
-   The code is absent by construction: both queries behind this table list their
-   columns and leave `code` out. The cost is printed as recorded: a refund zeroes it,
-   and a gross figure beside it would put back the asterisk that removing it was meant
-   to retire. #}
+   The code is absent by construction: the query behind this table lists its columns
+   and leaves `code` out. #}
+{% from "_rung_cells.html" import rung_row %}
 <div class="table-wrap">
 <table>
   <thead>
     <tr>
       <th>#</th>
-      {% if with_phone %}<th>{% trans %}Phone{% endtrans %}</th>{% endif %}
       <th>{% trans %}Application{% endtrans %}</th>
       <th>{% trans %}Status{% endtrans %}</th>
       <th>{% trans %}Proved by{% endtrans %}</th>
@@ -30,7 +28,6 @@
     {% set span = [mine | length, 1] | max %}
     <tr id="verification-{{ v.id }}">
       <td rowspan="{{ span }}"><code>{{ v.id }}</code></td>
-      {% if with_phone %}<td rowspan="{{ span }}"><code>{{ v.phone }}</code></td>{% endif %}
       <td rowspan="{{ span }}"><code>{{ v.app_id }}</code></td>
       <td rowspan="{{ span }}">
         <span class="status status-{{ v.status }}">{{ v.status }}</span>
@@ -38,30 +35,22 @@
       </td>
       <td rowspan="{{ span }}">{{ v.confirmed_by or '—' }}</td>
       {% if mine %}
+        {# The first rung's cells join this <tr> — the verification's cells above them
+           are rowspans, so it cannot be the macro's own row. #}
         {% set r = mine[0] %}
         <td><code>{{ r.route }}</code></td>
         <td>{{ r.outcome or '—' }}{% if r.reason %}<br><span class="muted" style="font-size:11px;">{{ r.reason }}</span>{% endif %}</td>
         <td class="muted">{{ r.vendor_ref or '—' }}</td>
         <td>{% if r.cost is none %}—{% else %}{{ r.cost }}{% endif %}</td>
         <td>{% if r.refunded %}{% trans %}yes{% endtrans %}{% else %}—{% endif %}</td>
-        {# nowrap: a timestamp broken across three lines by a narrow column reads as
-           a broken value rather than a long one. #}
         <td class="muted" style="white-space:nowrap;">{{ r.started_at | msk }}</td>
       {% else %}
-        {# Always 6 — the six rung columns — whichever layout: the phone column, when
-           present, is filled by its own rowspan cell above, not by this span. #}
+        {# Always 6 — the six rung columns. #}
         <td colspan="6" class="muted">{% trans %}No rung was attempted{% endtrans %}</td>
       {% endif %}
     </tr>
     {% for r in mine[1:] %}
-    <tr>
-      <td><code>{{ r.route }}</code></td>
-      <td>{{ r.outcome or '—' }}{% if r.reason %}<br><span class="muted" style="font-size:11px;">{{ r.reason }}</span>{% endif %}</td>
-      <td class="muted">{{ r.vendor_ref or '—' }}</td>
-      <td>{% if r.cost is none %}—{% else %}{{ r.cost }}{% endif %}</td>
-      <td>{% if r.refunded %}{% trans %}yes{% endtrans %}{% else %}—{% endif %}</td>
-      <td class="muted" style="white-space:nowrap;">{{ r.started_at | msk }}</td>
-    </tr>
+      {{ rung_row(r) }}
     {% endfor %}
   {% endfor %}
   </tbody>

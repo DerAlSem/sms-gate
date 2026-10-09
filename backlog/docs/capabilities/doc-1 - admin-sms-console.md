@@ -3,7 +3,7 @@ id: doc-1
 title: admin-sms-console
 type: specification
 created_date: '2026-09-25 11:58'
-updated_date: '2026-10-09 11:52'
+updated_date: '2026-10-09 16:39'
 ---
 # admin-sms-console Specification
 
@@ -467,10 +467,13 @@ tg_user writes to a messenger — leaves nothing to expand on the SMS view, and 
 is the surface that shows such a verification anyway.
 
 Every listed verification SHALL carry its number, its application, its status, its
-selected route and when it began, with each rung attempted shown beside it: the rung's
-route, the vendor's outcome and its reason, the vendor's own reference, the cost as
-recorded, and the refund mark. Rungs SHALL be inline rather than behind a click — the
-question is asked about whichever row the eye lands on.
+selected route and when it began. Its rungs — each rung's route, the vendor's outcome
+and its reason, the vendor's own reference, the cost as recorded, and the refund mark —
+SHALL sit behind a click on that row (the owner's choice, SG-46, over showing every
+rung at once): the row answers "whose login, when, by which route", the expansion
+answers "what did each rung do and what did it cost". The expansion SHALL be carried by
+the URL (`open=<id>`), so a link opens it, and only the opened verification's rungs are
+rendered.
 
 The queries behind this list and behind the SMS view's per-number panel SHALL select
 their columns from one shared list that does not include `code`: both surfaces render a
@@ -491,8 +494,8 @@ a one-second timestamp page deterministically.
 
 - **WHEN** verifications were carried by different routes — one by sms_out, one by
   tg_user, one by flash_call
-- **THEN** all appear in the same list, each with its rungs, and a verification with no
-  rung attempted yet shows that no rung was attempted
+- **THEN** all appear in the same list, each with its selected route; opened, each shows
+  its own rungs and no other verification's, and one with no rung attempted yet says so
 
 #### Scenario: The code reaches neither screen
 
@@ -506,3 +509,4 @@ a one-second timestamp page deterministically.
 - **WHEN** the list is filtered by a phone fragment or bounded by a period
 - **THEN** only verifications whose number matches the fragment and whose beginning
   falls inside the window are listed, and all time lifts the bound
+
