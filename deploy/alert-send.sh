@@ -48,8 +48,12 @@ RELAY="${ALERT_RELAY_BASE:-$(read_env ALERT_RELAY_BASE)}"
 encode() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }'; }
 decode() { printf '%s' "$1" | sed -e 's/\\n/\n/g' -e 's/\\\\/\\/g'; }
 
+# --fail, because an HTTP error is an answer, not a delivery: without it a 4xx or 5xx
+# exits zero, the route is counted as having delivered, and — far worse than a lost race —
+# a spool line judged delivered is deleted. A vendor's "no such chat" is this route
+# failing, and the next route or the spool is where the alert goes.
 send_via() {
-    curl -sS --max-time 15 "${1}/bot${TOKEN}/sendMessage" \
+    curl -sS --fail --max-time 15 "${1}/bot${TOKEN}/sendMessage" \
         --data-urlencode "chat_id=${CHAT}" \
         --data-urlencode "text=${2}" >/dev/null 2>&1
 }
@@ -116,10 +120,15 @@ fi
 TEXT="${1:-}"
 [ -n "$TEXT" ] || { log "nothing to send"; exit 0; }
 
-# No credentials means nobody to deliver to later either, so this is not held.
+# No credentials means nobody to deliver to later either, so this is not held. It is a
+# fault of this gateway's own configuration, and exiting zero here told systemd the alert
+# was delivered — the shape observed three times on 19–20 August 2026, each time losing
+# the alert it was given. Exit 2 is the callers' name for "the alerting is misconfigured":
+# distinct from 1, which means a delivery was attempted and could not get out (and was
+# held). The text stays in the log — on the day this fires, it is the only copy.
 if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
-    log "no alert credentials; would have said: $TEXT"
-    exit 0
+    log "no alert credentials — fix ALERT_BOT_TOKEN/ALERT_CHAT_ID; would have said: $TEXT"
+    exit 2
 fi
 
 # Held first and delivered from the spool, so the ordinary path and the recovery path are the

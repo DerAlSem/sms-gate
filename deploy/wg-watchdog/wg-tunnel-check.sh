@@ -42,12 +42,26 @@ fi
 
 ALERT_SENDER="${ALERT_SENDER:-/usr/local/sbin/sms-gate-alert}"
 
+# 2 is the sender's name for "misconfigured, nothing sent and nothing held". It reaches this
+# script's exit status because with no credentials there is no channel left but the unit
+# state — and the alert that could not leave here is the one saying the only route into this
+# host is gone. Exit 1 below keeps its own meaning: the tunnel is down.
+ALERT_RC=0
+
 notify() {
     # Route order and retention live in one place — see deploy/alert-send.sh. They were
     # duplicated here and in two other scripts, which is how the relay came to be wired into
     # some of them and not others.
-    [ -x "$ALERT_SENDER" ] || { log "no alert sender at $ALERT_SENDER; would have said: $1"; return 0; }
-    "$ALERT_SENDER" "$1" || log "alert held for later delivery"
+    [ -x "$ALERT_SENDER" ] || { log "no alert sender at $ALERT_SENDER; would have said: $1"; ALERT_RC=2; return 0; }
+    "$ALERT_SENDER" "$1"
+    rc=$?
+    [ "$rc" -eq 0 ] && return 0
+    if [ "$rc" -eq 2 ]; then
+        log "ALERT NOT SENT NOR HELD: the alert sender has no credentials — fix ALERT_BOT_TOKEN/ALERT_CHAT_ID in its env file"
+        ALERT_RC=2
+    else
+        log "alert held for later delivery"
+    fi
 }
 
 fails=0
@@ -67,7 +81,7 @@ if ping -c1 -W "$PING_TIMEOUT" "$PEER_ADDR" >/dev/null 2>&1; then
     [ "$fails" -gt 0 ] && log "carrying again after $fails silent check(s)"
     fails=0; restarts=0
     save_state
-    exit 0
+    exit "$ALERT_RC"
 fi
 
 fails=$((fails + 1))
@@ -87,4 +101,7 @@ if [ $(( fails % FAILS_BEFORE_RESTART )) -eq 0 ]; then
 fi
 
 save_state
+# The tunnel being down stays exit 1; a misconfigured alerter is 2, so a reader of the unit
+# state can tell "the thing it watches is broken" from "it could not say so".
+[ "$ALERT_RC" -eq 2 ] && exit 2
 exit 1
