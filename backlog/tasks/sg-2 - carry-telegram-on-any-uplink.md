@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@carry-tg-uplink'
 created_date: '2026-09-25 11:58'
-updated_date: '2026-10-09 13:58'
+updated_date: '2026-10-09 14:14'
 labels:
   - migrated
 dependencies: []
@@ -220,4 +220,6 @@ against it.
 7.2: памяти telegram-is-blocked-on-the-backup-uplink в каталоге памяти НЕТ (перечень: ims-admission…, sms-gate-local-test-run) — вытеснять нечего; истина записана в репо (спека outbound-reachability, доки SG-2, wwan-backup/README).
 
 Ждёт владельца: 1.2 (sudo на доме: ALERT_RELAY_BASE в /opt/sms-gate/.env и в settings), 1.3 (кто поднял три алерта 19–20.08, cf-ddns — журналы), 1.4 (sudo на edge: порты туннельного адреса; строка про 22/80/443 в шапке конфига релеи ждёт этого ответа), 2.4 (выкат конфига релеи на edge + reload + проверка с дома: / отвечает 401, /gatewayapi/ доходит), 6.3 (проба через wwan0 до far end по адресу, без сброса провода). Топология-факт для 2.4/3.3: reachability-check ходит С EDGE, прямая у него работает через собственный туннель edge; релея с edge не пускает сам себя (allow 10.10.10.3) — развивать ли allow на edge, не решаю: спека говорит "только шлюз".
+
+Ревью диффа (/code-review master..HEAD, фон): 8 находок. Применены 6: --fail в обоих шелл-send_via (HTTP-ошибка = ответ, а не доставка: 502 от nginx релеи теперь уходит на фолбэк, строка спула не может быть «доставлена» и удалена по 4xx вендора), relay-probe различает rc=2 отправителя и несёт его в свой exit, REMIND_EVERY=0 больше не делит на ноль (guard и в reachability-check), cmd_up_supervised протаскивает ALERT_RC=2 (⚠️ на macOS не прогнать — flock; по чтению, обёртки нет), env-файл пробника опционален в юните (первый выкат без него даёт именованный отказ скрипта, а не анонимную ошибку systemd). Опровергнута 1 замером: curl без схемы сам трактует адрес как http (F6). Отказана по существу 1: копия маршрутов в reachability-check — граница машин (edge, там нет sms-gate-alert и его спула), граница названа в коде. Сюит после ревью-раунда: 1584 passed.
 <!-- SECTION:NOTES:END -->
