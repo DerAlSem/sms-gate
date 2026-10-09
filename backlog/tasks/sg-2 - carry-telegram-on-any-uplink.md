@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@carry-tg-uplink'
 created_date: '2026-09-25 11:58'
-updated_date: '2026-10-09 15:21'
+updated_date: '2026-10-09 15:35'
 labels:
   - migrated
 dependencies: []
@@ -226,4 +226,6 @@ against it.
 2.4 ЗАКРЫТ 09.10, продом. Конфиг выкачен на edge (mprz.ru): прочитал боевой файл по ssh, собрал дельту под реальные адреса туннеля (10.67.67.1/10.67.67.3), scp в /tmp/tg-relay.new, владелец перенёс в sites-available и reload (бэкап ~/tg-relay.bak на mprz). Доказательства с дома (derserver): Bot-клауза /bot…/getMe → 401 от вендора; Gateway-клауза POST /gatewayapi/checkSendAbility → HTTP 200 с конвертом вендора. ⚠️ Новые вендор-факты, добытые этой проверкой: (1) статус у Gateway API — не контракт, ошибки едут телом с ok:false при HTTP 200 — наш адаптер так и читает; (2) без Authorization вендор отвечает ACCESS_TOKEN_REQUIRED (не INVALID) — семейство ошибок шире, чем FATAL_ERRORS. Голый curl -X POST без тела даёт 411 от nginx релеи — артефакт пробы, не поломка клаузы. Дверь для будущего: захваченная форма ответа без токена позволяет добавить вторую проверку в relay-probe (200 + конверт ACCESS_TOKEN_REQUIRED), когда захочется; записано, не сделано.
 
 1.2 ЗАКРЫТ 09.10, владельцем на проде. Ответ на вопрос «работающая релея и используемая — разные претензии»: /opt/sms-gate/.env на доме уже нёс ALERT_RELAY_BASE=http://10.67.67.1 (скриптовые отправители — sms-gate-alert, обе watchdog — релею использовали), а alert_relay_base в настройках приложения был пуст (алертинг приложения ходил напрямую). Владелец вписал http://10.67.67.1 в админке (Alerting → Backup relay for alerts); до этого в поле по ошибке стояло слово «Alerting» — убрано. Обе стороны теперь на одном адресе; в .env менять нечего.
+
+1.3 ЗАКРЫТ 09.10, журналами. Три «no alert credentials» 19–20.08 поднял юнит cf-ddns на доме (Cloudflare-DDNS для home.deralsem.ru, алерт «не обновляет больше 6 ч», раз в ~6 ч): «нет юнита» из старого поиска устарело — юнит есть, User= пустой, т.е. root. Сегодня /opt/sms-gate/.env несёт все три ключа (ALERT_BOT_TOKEN, ALERT_CHAT_ID, ALERT_RELAY_BASE), root читать может — нынешняя проводка здорова, потери были состоянием env на тот момент. Вывод для 5.1: фикс целый, повторение станет видимым (exit 2 + failed unit).
 <!-- SECTION:NOTES:END -->
