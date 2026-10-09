@@ -116,10 +116,15 @@ fi
 TEXT="${1:-}"
 [ -n "$TEXT" ] || { log "nothing to send"; exit 0; }
 
-# No credentials means nobody to deliver to later either, so this is not held.
+# No credentials means nobody to deliver to later either, so this is not held. It is a
+# fault of this gateway's own configuration, and exiting zero here told systemd the alert
+# was delivered — the shape observed three times on 19–20 August 2026, each time losing
+# the alert it was given. Exit 2 is the callers' name for "the alerting is misconfigured":
+# distinct from 1, which means a delivery was attempted and could not get out (and was
+# held). The text stays in the log — on the day this fires, it is the only copy.
 if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
-    log "no alert credentials; would have said: $TEXT"
-    exit 0
+    log "no alert credentials — fix ALERT_BOT_TOKEN/ALERT_CHAT_ID; would have said: $TEXT"
+    exit 2
 fi
 
 # Held first and delivered from the spool, so the ordinary path and the recovery path are the

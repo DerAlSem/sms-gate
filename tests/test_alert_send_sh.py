@@ -107,11 +107,22 @@ def test_direct_route_is_the_fallback(env):
     assert [u.split("/bot")[0] for u in urls(env)] == [RELAY, DIRECT]
 
 
-def test_no_credentials_is_not_an_error_and_spools_nothing(env):
+def test_missing_credentials_are_a_fault_not_a_delivered_alert(env):
+    """Observed three times on 19–20 August 2026: 'no alert credentials; would have
+    said:' followed by the whole text of an alert nobody received — and exit zero, which
+    tells systemd the alert was delivered. A configuration fault that hides alerts has to
+    fail at least as loudly as the alerts it ate; exit 2 is the sender's name for it."""
     r = run(env, "hello", ALERT_BOT_TOKEN="", ALERT_CHAT_ID="")
-    assert r.returncode == 0
+    assert r.returncode == 2
     assert urls(env) == []
+    assert "hello" in r.stderr, "the text is evidence — it stays in the log"
     assert spool_lines(env) == [], "there is nobody to deliver it to later either"
+
+
+def test_a_missing_chat_id_alone_is_the_same_fault(env):
+    r = run(env, "hello", ALERT_CHAT_ID="")
+    assert r.returncode == 2
+    assert spool_lines(env) == []
 
 
 # --- when nothing can carry it ---

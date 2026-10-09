@@ -36,4 +36,28 @@ rc=$?
 echo "$out" | grep -q "currently healthy" || fail "healthy unit should get the soft 'currently healthy' header"
 echo "$out" | grep -q "FAILED" && fail "healthy unit must NOT say FAILED"
 
+# 4. The sender's "misconfigured" (exit 2) is not swallowed (SG-2 5.2). The alert was
+#    neither sent nor held, and this unit is itself the OnFailure= handler — so its own
+#    failed state is the only report left. Deliberately different from 1b: an
+#    installation gap is silent because there is nothing to run; this is the thing that
+#    ran, ate the alert, and said nothing.
+SENDER=$(mktemp -d)/sender
+printf '#!/bin/sh\nexit 2\n' > "$SENDER"
+chmod +x "$SENDER"
+rm -f /tmp/sms-gate-notify.last
+out=$(ALERT_SENDER="$SENDER" ALERT_TEST_ACTIVE="failed" ALERT_TEST_RESULT="exit-code" \
+      "$SCRIPT" my-unit.service 2>/dev/null)
+rc=$?
+[ "$rc" -eq 2 ] || fail "sender exit 2 should fail the notifier (got $rc)"
+
+# 5. The sender holding the alert (exit 1) is delivery working as designed: the spool
+#    has it, the notifier has done its job, exit 0.
+printf '#!/bin/sh\nexit 1\n' > "$SENDER"
+rm -f /tmp/sms-gate-notify.last
+out=$(ALERT_SENDER="$SENDER" ALERT_TEST_ACTIVE="failed" ALERT_TEST_RESULT="exit-code" \
+      "$SCRIPT" my-unit.service 2>/dev/null)
+rc=$?
+[ "$rc" -eq 0 ] || fail "a held alert should exit 0 (got $rc)"
+rm -f "$SENDER"
+
 echo "PASS"

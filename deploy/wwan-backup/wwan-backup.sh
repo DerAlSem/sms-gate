@@ -55,6 +55,12 @@ read_env() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -n1 | cut -d= -f2-; }
 
 ALERT_SENDER="${ALERT_SENDER:-/usr/local/sbin/sms-gate-alert}"
 
+# 2 is the sender's name for "misconfigured, nothing sent and nothing held". It has to reach
+# this script's own exit status: the alert that could not leave is usually the one saying the
+# uplink failed, and with no credentials there is no channel left but the unit state — which
+# only reads a non-zero exit. 0 means every alert either left or is held on disk.
+ALERT_RC=0
+
 alert() {
     # Route order, retention and the age stamp all live in one place now — see
     # deploy/alert-send.sh. They used to live here as well, and in the tunnel watchdog, and in
@@ -65,9 +71,16 @@ alert() {
     # failover alert is raised the instant the route changes, before WireGuard has handshaked
     # from the new source address — but three sleeps cover ninety seconds, and the spool plus
     # the drain on every watchdog tick covers an outage of any length.
-    [ -x "$ALERT_SENDER" ] || { log "no alert sender at $ALERT_SENDER; would have said: $*"; return 0; }
-    "$ALERT_SENDER" "📡 $(hostname): $*" \
-        || log "alert held for later delivery (default: $(ip route show default | head -1))"
+    [ -x "$ALERT_SENDER" ] || { log "no alert sender at $ALERT_SENDER; would have said: $*"; ALERT_RC=2; return 0; }
+    "$ALERT_SENDER" "📡 $(hostname): $*"
+    rc=$?
+    [ "$rc" -eq 0 ] && return 0
+    if [ "$rc" -eq 2 ]; then
+        log "ALERT NOT SENT NOR HELD: the alert sender has no credentials — fix ALERT_BOT_TOKEN/ALERT_CHAT_ID in its env file"
+        ALERT_RC=2
+    else
+        log "alert held for later delivery (default: $(ip route show default | head -1))"
+    fi
 }
 
 # Names the netdev the qmi_wwan driver actually created, because the usual reason $IFACE is
@@ -562,7 +575,7 @@ cmd_watchdog() {
     # a held alert would otherwise wait for the next alert to be raised — which, if the held one
     # said the uplink had failed, could be a very long time.
     [ -x "$ALERT_SENDER" ] && "$ALERT_SENDER" --drain >/dev/null 2>&1
-    return 0
+    return "$ALERT_RC"
 }
 
 cmd_status() {
@@ -594,6 +607,8 @@ cmd_test_alert() {
     # whole claim.
     alert "test alert — ignore (checking which route delivers)"
     echo "sent; if no message arrives, 'journalctl -t wwan-backup' names the failure"
+    # Non-zero says the answer is already "no" — nothing was sent and nothing is held.
+    return "$ALERT_RC"
 }
 
 case "${1:-}" in

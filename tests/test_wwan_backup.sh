@@ -567,4 +567,28 @@ exec 9>&-
 ok
 teardown
 
+# --- SG-2 5.2: the sender's "misconfigured" is a fault the unit state must carry ----
+# test-alert is the cheapest door into alert(): it exercises the real delivery decision
+# without staging a failover, and its exit is what a human running it reads.
+setup
+cat > "$BIN/alerter" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$CALLS.alerts"
+exit "${ALERTER_RC:-0}"
+STUB
+chmod +x "$BIN/alerter"
+out=$(ALERT_SENDER="$BIN/alerter" ALERTER_RC=2 run test-alert)
+rc=$?
+[ "$rc" -eq 2 ] || fail "SG-2 5.2: a misconfigured sender must fail test-alert (got $rc)"
+echo "$out" | grep -q "no credentials" || fail "SG-2 5.2: the log must name the fault"
+out=$(ALERT_SENDER="$BIN/alerter" ALERTER_RC=1 run test-alert)
+rc=$?
+[ "$rc" -eq 0 ] || fail "SG-2 5.2: a held alert is not a fault (got $rc)"
+echo "$out" | grep -q "held for later delivery" || fail "SG-2 5.2: held must still be said"
+out=$(ALERT_SENDER="$BIN/alerter" run test-alert)
+rc=$?
+[ "$rc" -eq 0 ] || fail "SG-2 5.2: a delivered alert exits 0 (got $rc)"
+ok
+teardown
+
 echo "PASS ($PASSED assertions)"
