@@ -68,9 +68,22 @@ if [ -f "$STATE_FILE" ]; then
 fi
 save_state() { printf 'fails=%s\nalerted=%s\n' "$fails" "$alerted" > "$STATE_FILE" 2>/dev/null || true; }
 
+# 2 is the sender's name for "misconfigured, nothing sent and nothing held" — the same
+# discrimination every caller makes — and it reaches this script's exit status, because
+# a dead relay nobody can be told about is two faults and the unit state carries both.
+ALERT_RC=0
+
 alert() {
-    [ -x "$ALERT_SENDER" ] || { log "no alert sender at $ALERT_SENDER; would have said: $1"; return 0; }
-    "$ALERT_SENDER" "$1" || log "could not raise the relay alert (held by the sender)"
+    [ -x "$ALERT_SENDER" ] || { log "no alert sender at $ALERT_SENDER; would have said: $1"; ALERT_RC=2; return 0; }
+    "$ALERT_SENDER" "$1"
+    rc=$?
+    [ "$rc" -eq 0 ] && return 0
+    if [ "$rc" -eq 2 ]; then
+        log "ALERT NOT SENT NOR HELD: the alert sender has no credentials — fix ALERT_BOT_TOKEN/ALERT_CHAT_ID in its env file"
+        ALERT_RC=2
+    else
+        log "could not raise the relay alert (the sender's spool holds it)"
+    fi
 }
 
 code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time "$TIMEOUT" \
@@ -84,7 +97,7 @@ if [ "$code" = "401" ]; then
     fails=0
     alerted=0
     save_state
-    exit 0
+    exit "$ALERT_RC"
 fi
 
 fails=$((fails + 1))
@@ -93,9 +106,13 @@ if [ "$fails" -ge "$FAIL_THRESHOLD" ]; then
     if [ "$alerted" -eq 0 ]; then
         alerted=1
         alert "🔴 the Telegram relay at ${RELAY_ADDR} is not carrying (probe got ${code:-no response}) — during a wired outage nothing could be reported"
-    elif [ $(( (fails - FAIL_THRESHOLD) % REMIND_EVERY )) -eq 0 ]; then
+    # The guard, because an operator's zero here would otherwise kill the shell mid-run
+    # — after the counters moved, before the state file caught up — and dash exits on a
+    # division by zero rather than erroring one expression.
+    elif [ "$REMIND_EVERY" -gt 0 ] && [ $(( (fails - FAIL_THRESHOLD) % REMIND_EVERY )) -eq 0 ]; then
         alert "🔴 the Telegram relay at ${RELAY_ADDR} is still not carrying after $fails checks"
     fi
 fi
 save_state
+[ "$ALERT_RC" -eq 2 ] && exit 2
 exit 1

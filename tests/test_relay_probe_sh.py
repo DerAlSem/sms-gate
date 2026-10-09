@@ -14,9 +14,9 @@ PROBE = Path(__file__).resolve().parent.parent / "deploy" / "relay-probe" / "rel
 RELAY = "http://10.10.10.1"
 
 
-def make_env(tmp_path, *, code="401", no_response=False):
+def make_env(tmp_path, *, code="401", no_response=False, alerter_rc=0):
     """A fake curl answering the probe with `code` (or nothing at all) and a fake alert
-    sender recording what it was asked to say."""
+    sender recording what it was asked to say and exiting `alerter_rc`."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     curl_calls = tmp_path / "curl-calls"
@@ -34,13 +34,13 @@ def make_env(tmp_path, *, code="401", no_response=False):
     (bin_dir / "alerter").write_text(
         "#!/bin/sh\n"
         f'echo "$*" >> {alerts}\n'
-        "exit 0\n"
+        f"exit {alerter_rc}\n"
     )
     (bin_dir / "alerter").chmod(0o755)
     return bin_dir, curl_calls, alerts
 
 
-def run(bin_dir, tmp_path):
+def run(bin_dir, tmp_path, **overrides):
     e = dict(os.environ)
     e["PATH"] = f"{bin_dir}:{e['PATH']}"
     e.update(
@@ -49,6 +49,7 @@ def run(bin_dir, tmp_path):
         RELAY_PROBE_STATE_FILE=str(tmp_path / "state"),
         ALERT_SENDER=str(bin_dir / "alerter"),
     )
+    e.update({k: str(v) for k, v in overrides.items()})
     return subprocess.run(
         ["sh", str(PROBE)], env=e, capture_output=True, text=True, timeout=30
     )
@@ -147,3 +148,36 @@ def test_no_relay_configured_is_a_visible_fault(tmp_path):
     r = subprocess.run(["sh", str(PROBE)], env=e, capture_output=True, text=True, timeout=30)
     assert r.returncode == 2
     assert "no relay address" in r.stderr
+
+
+def test_a_misconfigured_sender_names_the_fault_and_fails_the_unit(tmp_path):
+    """A dead relay nobody can be told about is two faults, and the unit state carries
+    both: the sender's exit 2 reaches the probe's own exit, and the journal does not say
+    the alert was held when nothing is held."""
+    bin_dir, _, alerts = make_env(tmp_path, code="502", alerter_rc=2)
+    assert run(bin_dir, tmp_path).returncode == 1        # 1/2 — not yet the outage
+    r = run(bin_dir, tmp_path)                           # 2/2 — the alert cannot leave
+    assert r.returncode == 2
+    assert "no credentials" in r.stderr
+    assert "held" not in r.stderr
+    assert len(lines(alerts)) == 1, "the sender was asked; it is its exit that tells the truth"
+
+
+def test_a_recovery_alert_that_cannot_leave_still_fails_the_unit(tmp_path):
+    bin_dir, _, _ = make_env(tmp_path, code="502")
+    run(bin_dir, tmp_path)
+    run(bin_dir, tmp_path)                               # outage alerted, state seeded
+    bin_dir, _, _ = make_env(tmp_path, code="401", alerter_rc=2)
+    r = run(bin_dir, tmp_path)                           # carrying again, alerter broken
+    assert r.returncode == 2
+
+
+def test_a_zero_remind_interval_neither_kills_nor_spams(tmp_path):
+    """REMIND_EVERY=0 would turn the reminder modulo into a division by zero, which
+    kills /bin/sh (dash) mid-run — after the counters moved, before the state file
+    caught up. Guarded: the probe keeps running, keeps failing honestly, keeps quiet."""
+    bin_dir, _, alerts = make_env(tmp_path, code="502")
+    for i in range(4):
+        r = run(bin_dir, tmp_path, RELAY_PROBE_REMIND_EVERY=0)
+        assert r.returncode == 1, f"run {i + 1}: {r.stderr}"
+    assert len(lines(alerts)) == 1

@@ -534,6 +534,13 @@ cmd_up_supervised() {
         return 0
     fi
     session_step
+    step_rc=$?
+    # An alert that neither left nor was held is a fault this run must not exit green
+    # with: the once-per-transition alerts above are the only witness, and the next tick
+    # finds the counters already reset. The unit's Restart=on-failure re-runs `up` once,
+    # which finds the session already standing and goes quiet — one restart, not a loop.
+    [ "$ALERT_RC" -eq 2 ] && return 2
+    return "$step_rc"
 }
 
 cmd_watchdog() {

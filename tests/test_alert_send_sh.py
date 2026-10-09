@@ -125,6 +125,16 @@ def test_a_missing_chat_id_alone_is_the_same_fault(env):
     assert spool_lines(env) == []
 
 
+def test_an_http_error_is_not_a_delivery(env):
+    """--fail is the whole difference between "the vendor answered" and "the alert
+    left": without it curl exits zero on any 4xx or 5xx, the route counts as having
+    delivered, and a spool line judged delivered is deleted. A vendor's refusal is this
+    route failing — the next route, or the spool, is where the alert goes."""
+    r = run(env, "hello")
+    assert r.returncode == 0, r.stderr
+    assert "--fail" in env["sent"].read_text()
+
+
 # --- when nothing can carry it ---
 
 

@@ -48,8 +48,12 @@ RELAY="${ALERT_RELAY_BASE:-$(read_env ALERT_RELAY_BASE)}"
 encode() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }'; }
 decode() { printf '%s' "$1" | sed -e 's/\\n/\n/g' -e 's/\\\\/\\/g'; }
 
+# --fail, because an HTTP error is an answer, not a delivery: without it a 4xx or 5xx
+# exits zero, the route is counted as having delivered, and — far worse than a lost race —
+# a spool line judged delivered is deleted. A vendor's "no such chat" is this route
+# failing, and the next route or the spool is where the alert goes.
 send_via() {
-    curl -sS --max-time 15 "${1}/bot${TOKEN}/sendMessage" \
+    curl -sS --fail --max-time 15 "${1}/bot${TOKEN}/sendMessage" \
         --data-urlencode "chat_id=${CHAT}" \
         --data-urlencode "text=${2}" >/dev/null 2>&1
 }

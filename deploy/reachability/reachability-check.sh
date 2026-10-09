@@ -55,7 +55,12 @@ CHAT="${ALERT_CHAT_ID:-$(read_env ALERT_CHAT_ID)}"
 RELAY="${ALERT_RELAY_BASE:-$(read_env ALERT_RELAY_BASE)}"
 
 send_via() {
-    curl -sS --max-time 15 "${1}/bot${TOKEN}/sendMessage" \
+    # --fail: an HTTP error is an answer, not a delivery — a 502 from the relay's own
+    # nginx must fall through to the next route, not count as the alert having left.
+    # This loop is a deliberate copy of the sender's, not a call to it: this check runs
+    # on the edge, where /usr/local/sbin/sms-gate-alert and its spool do not exist. The
+    # machine boundary is the reason the fourth copy lives here; see outbound-reachability.
+    curl -sS --fail --max-time 15 "${1}/bot${TOKEN}/sendMessage" \
         --data-urlencode "chat_id=${CHAT}" \
         --data-urlencode "text=${2}" >/dev/null 2>&1
 }
@@ -106,7 +111,7 @@ if [ -n "$reason" ]; then
     if [ "$fails" -eq "$FAIL_THRESHOLD" ]; then
         notify "$(printf '\U0001F534 %s is unreachable\n%s\nchecked from %s\n%s' \
             "$HOSTNAME_CHECKED" "$(date '+%Y-%m-%d %H:%M:%S %Z')" "$(hostname)" "$reason")"
-    elif [ "$fails" -gt "$FAIL_THRESHOLD" ] \
+    elif [ "$fails" -gt "$FAIL_THRESHOLD" ] && [ "$REMIND_EVERY" -gt 0 ] \
         && [ $(( (fails - FAIL_THRESHOLD) % REMIND_EVERY )) -eq 0 ]; then
         notify "$(printf '\U0001F534 %s still unreachable after %s checks\n%s' \
             "$HOSTNAME_CHECKED" "$fails" "$reason")"
