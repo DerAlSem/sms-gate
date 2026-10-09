@@ -1,9 +1,11 @@
 ---
 id: SG-2
 title: carry-telegram-on-any-uplink
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@carry-tg-uplink'
 created_date: '2026-09-25 11:58'
+updated_date: '2026-10-09 13:58'
 labels:
   - migrated
 dependencies: []
@@ -204,4 +206,18 @@ against it.
 - [ ] 7.2 Supersede the project memory `telegram-is-blocked-on-the-backup-uplink`: what the
       carrier blocks is still true, that the gateway has no way around it is not. Supersede,
       do not erase — the lesson is the correction
+
+Сессия 09.10 (ворктри carry-tg-uplink, ветка worktree-carry-tg-uplink).
+
+1.1 ОТВЕТЕН из справочника вендора (core.telegram.org/gateway/api, раздел Authorization, дословно): токен передаётся каждым запросом одним из двух способов — "in the HTTP header: `Authorization: Bearer <token>`" или "as the `access_token` parameter". В пути — никогда. Следствия внесены в конфиг релеи: access_log off обоснован тем, что параметр — часть пути (вызов, законно несущий креденшл в URL, обязан не найти его на диске), Authorization проходит через proxy_pass нетронутым (ничего не задаём — и комментируем почему).
+
+6.1 базлайн до первой правки: 1557 passed (venv в ворктри, ~26 с). После изменений: 1580 passed (+23 теста). Сюит зелёный.
+
+Закрыто в этой сессии: 2.1–2.3 (конфиг релеи: /gatewayapi/ с обрезкой префикса, allow/deny и access_log перенесены с обоснованием из 1.1, шапка переписана; proxy_read_timeout Bot-клауза поднят 20с→45с против 30с long-poll), 3.1–3.2 (telegram_poll берёт базы из alert_relay_base: релея первая, прямая — фолбэк; _API-константа удалена; 7 тестов), 3.3 (reachability-check notify: те же два маршрута, релея из ALERT_RELAY_BASE/энвайронмента; 6 тестов, включая «мёртвый шлюз валит проверку при живой релее»), 3.4 (порядок alerting уже закреплён тестами test_alerting.py:334,344 — поведение не менялось), 3.5 (свип: оставшиеся литералы — только указанные фолбэки и документация; tg_gateway.BASE_URL — обязательство соседней заявки по исправленному 1.12), 4.1–4.3 (deploy/relay-probe/: пробник с таймером 5 мин, 401-от-вендора проходит / 502-от-nginx и любой другой ответ и отсутствие ответа валят, имя в RELAY_ADDR отказом exit 2, алерт раз за окно через sms-gate-alert; 8 тестов; install-units.sh расширен), 5.1+5.3 (alert-send.sh: нет токена/чата = exit 2, текст остаётся в журнале, спул не тронут; тесты), 5.2 (вызыватели: wwan-backup alert() и wg-tunnel-check notify() различают rc=2 "не отправлено и не держится" от rc=1 "держится", propagate в exit юнита (watchdog/test-alert); notify-telegram.sh при rc=2 валит sms-gate-notify@, при rc=1 — exit 0; тест: test_wg_tunnel_check.sh + обёртка в сюит, test_notify_telegram.sh дополнен, test_wwan_backup.sh дополнен — на macOS не гоняется, нет flock, проверено вручную матрицей rc 2/1/0), 6.2 (свип соответствия спеке — все SHALL закрыты, отклонение одно, см. ниже), 7.1 (1.12 у route-sends-by-operator дополнен датированной коррекцией: алертинг не мёртв в окне, ступень перестаёт быть структурно недоступной, обязанство обвязки рунга передана этой заявке, маршрут-в-туннель отозван по замеру).
+
+6.2 отклонение (единственное): app/verification/tg_gateway.py держит BASE_URL константой — по плану SG-2 (Impact без tg_gateway.py, 7.1) обвязка рунга к релее — обязательство route-sends-by-operator (исправленный 1.12). До её выката константа остаётся.
+
+7.2: памяти telegram-is-blocked-on-the-backup-uplink в каталоге памяти НЕТ (перечень: ims-admission…, sms-gate-local-test-run) — вытеснять нечего; истина записана в репо (спека outbound-reachability, доки SG-2, wwan-backup/README).
+
+Ждёт владельца: 1.2 (sudo на доме: ALERT_RELAY_BASE в /opt/sms-gate/.env и в settings), 1.3 (кто поднял три алерта 19–20.08, cf-ddns — журналы), 1.4 (sudo на edge: порты туннельного адреса; строка про 22/80/443 в шапке конфига релеи ждёт этого ответа), 2.4 (выкат конфига релеи на edge + reload + проверка с дома: / отвечает 401, /gatewayapi/ доходит), 6.3 (проба через wwan0 до far end по адресу, без сброса провода). Топология-факт для 2.4/3.3: reachability-check ходит С EDGE, прямая у него работает через собственный туннель edge; релея с edge не пускает сам себя (allow 10.10.10.3) — развивать ли allow на edge, не решаю: спека говорит "только шлюз".
 <!-- SECTION:NOTES:END -->
