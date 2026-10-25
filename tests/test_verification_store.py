@@ -382,3 +382,48 @@ def test_retention_leaves_the_rungs_of_a_verification_it_keeps():
         return gone, refs
 
     assert _run(body) == (1, ["live-ref", "recent-ref", "waiting-ref"])
+
+
+def test_retention_takes_the_message_link_of_the_verification_it_removes():
+    """🔴 Measured on 25.10.2026: the prune crashed on the foreign key instead of deleting.
+
+    `messages.verification_id` is the one foreign key aimed at `verifications`, and a
+    message has no retention of its own — so the first verification carried by a message
+    crossed this window and every sweep since was refused at the delete, the expired row
+    left standing and an error in the log each minute. The message is a record of traffic
+    with a life of its own and stays; the link goes with the verification, because it
+    answers nothing once the verification it names is gone.
+
+    The recent row is the control the guard above is empty without: a prune that nulled
+    every link would satisfy it, and would take the link off a verification a message is
+    still answerable for.
+    """
+    async def body():
+        aged = await _open()
+        await queries.fail_verification(aged, reason="no_route")
+        recent = await _open(code="5678")
+        await queries.fail_verification(recent, reason="no_route")
+        db = await get_db()
+        await db.execute(
+            "INSERT INTO messages (app_id, phone, text, verification_id) "
+            "VALUES ('app1', ?, 'code 1234', ?)", (PHONE, aged))
+        await db.execute(
+            "INSERT INTO messages (app_id, phone, text, verification_id) "
+            "VALUES ('app1', ?, 'code 5678', ?)", (PHONE, recent))
+        await db.execute(
+            "UPDATE verifications SET created_at = datetime('now', '-40 days') "
+            " WHERE id = ?", (aged,))
+        await db.commit()
+
+        gone = await queries.prune_verifications(max_age_days=30)
+        async with db.execute(
+            "SELECT phone, text, verification_id FROM messages ORDER BY id"
+        ) as cur:
+            aged_row, recent_row = [tuple(row) for row in await cur.fetchall()]
+        return gone, aged_row, recent_row
+
+    gone, aged_row, recent_row = _run(body)
+    assert gone == 1
+    assert aged_row == (PHONE, "code 1234", None)
+    assert recent_row[:2] == (PHONE, "code 5678")
+    assert recent_row[2] is not None

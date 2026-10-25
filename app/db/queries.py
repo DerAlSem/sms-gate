@@ -1685,14 +1685,23 @@ async def prune_verifications(max_age_days: int) -> int:
     green. A rung is half of the record — the vendor's identifier for a message placed to
     a subscriber's phone, and a `reason` filled from the vendor's own words — and
     `verification_rungs` carries no retention of its own, so the half that survived was
-    the half a retention rule exists to remove. There is no foreign key to cascade through
-    (the table is written by id, never joined on delete), so the deletion is spelled out
-    here, at the one moment the row it belongs to stops existing.
+    the half a retention rule exists to remove. That table holds no foreign key to
+    cascade through (it is written by id, never joined on delete), so the deletion is
+    spelled out here, at the one moment the row it belongs to stops existing.
 
     The second delete is the same rule applied to rows that already lost their half before
     this function learned to take them: nothing reads a rung except through a live
     `verification_id`, so an orphan is unreachable by every screen and every counter, and
     would otherwise sit in the table for as long as the database lives.
+
+    🔴 **The message link is severed here, and for the opposite reason.**
+    `messages.verification_id` is the one foreign key aimed at this table, and a message
+    has no retention of its own — so a prune that takes the verification and leaves the
+    link is not half a record left behind but a statement the connection refuses outright
+    (`PRAGMA foreign_keys=ON`). Measured on 25.10.2026: the sweep failed every minute
+    from the moment the first linked message crossed this window. The message itself is a
+    record of traffic with a life of its own and stays; only the link goes, and it
+    answers nothing once the verification it names is gone.
     """
     db = await get_db()
     await db.execute(
@@ -1707,6 +1716,14 @@ async def prune_verifications(max_age_days: int) -> int:
         "DELETE FROM verification_rungs "
         " WHERE NOT EXISTS (SELECT 1 FROM verifications v "
         "                    WHERE v.id = verification_rungs.verification_id)"
+    )
+    await db.execute(
+        "UPDATE messages SET verification_id = NULL "
+        " WHERE verification_id IN ("
+        "       SELECT id FROM verifications "
+        "        WHERE status != 'pending' "
+        "          AND created_at < datetime('now', ? || ' days'))",
+        (f"-{int(max_age_days)}",),
     )
     cursor = await db.execute(
         "DELETE FROM verifications "
