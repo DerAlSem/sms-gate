@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@master'
 created_date: '2026-10-25T17:22:00Z'
-updated_date: '2026-10-25T17:35:00Z'
+updated_date: '2026-10-25T17:56:00Z'
 labels: []
 dependencies: []
 modified_files:
@@ -25,6 +25,18 @@ ordinal: 47000
 - [x] #2 Строка messages жива: verification_id обнулён, остальные поля не тронуты
 - [x] #3 Сообщения без связи и верификации моложе ретеншена не затрагиваются
 <!-- AC:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+created: 2026-10-25T17:56:00Z
+
+---
+
+Выкат: merge 12a6675 (e539c89 + deploy-линия) отправлен в deploy-remote/master 25.10 20:48 МСК, post-receive раскатал и рестартовал. Smoke: первый же sweep 20:49:29 — Pruned 2 finished verification(s) (застрявшая 25.09 13:53 UTC + накопившаяся за окно падений), за два тика ноль «Verification sweep failed» и ноль ERROR, служба active. База до выката: sqlite3 .backup → ~/sms-gate-db-bak-sg47. Откат при нужде: force-push f61945d в deploy-remote/master.
+
+---
+<!-- COMMENTS:END -->
 
 ## Final Summary
 
