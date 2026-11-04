@@ -1,0 +1,12 @@
+[Unit]
+Description=Probe the Telegram relay every five minutes
+
+[Timer]
+# Not at boot-precise times: the tunnel needs a moment after the network comes up, and a
+# probe that runs before it would report the outage it created itself.
+OnBootSec=180
+OnUnitActiveSec=300
+AccuracySec=10
+
+[Install]
+WantedBy=timers.target

@@ -106,6 +106,13 @@ install_one 755 "$SRC/wg-watchdog/wg-tunnel-check.sh"      /usr/local/sbin/wg-tu
 install_one 644 "$SRC/wg-watchdog/wg-tunnel-check.service" /etc/systemd/system/wg-tunnel-check.service
 install_one 644 "$SRC/wg-watchdog/wg-tunnel-check.timer"   /etc/systemd/system/wg-tunnel-check.timer
 
+# Runs on this host: it probes the far-end relay by tunnel address, so it only needs the
+# tunnel up — which the wg watchdog above already ensures. The env file (RELAY_ADDR) is
+# host-side, like /etc/reachability-check.env.
+install_one 755 "$SRC/relay-probe/relay-probe.sh"          /usr/local/sbin/relay-probe
+install_one 644 "$SRC/relay-probe/relay-probe.service"     /etc/systemd/system/relay-probe.service
+install_one 644 "$SRC/relay-probe/relay-probe.timer"       /etc/systemd/system/relay-probe.timer
+
 if [ "$units_changed" = 1 ]; then
     systemctl daemon-reload
     echo "  daemon-reload"

@@ -15,24 +15,58 @@ from app.db import queries
 
 logger = logging.getLogger(__name__)
 
-_API = "https://api.telegram.org/bot{token}/{method}"
+_TELEGRAM_DIRECT = "https://api.telegram.org"
+
+
+def _bases() -> list:
+    """Routes to try, in order — the same order `alerting` sends by, and for the same
+    reason: the relay is the route that works during the outage this exists for, so it
+    is the one ordinary traffic must exercise. The direct route stays as the fallback,
+    which also covers the relay itself being down. One setting (`alert_relay_base`)
+    serves every caller, so the routes cannot drift the way three copies of a delivery
+    path once did."""
+    from app.settings_store import store
+    bases = []
+    relay = (store.alert_relay_base or "").strip().rstrip("/")
+    if relay:
+        bases.append(relay)
+    bases.append(_TELEGRAM_DIRECT)
+    return bases
+
+
+async def _api_get(token: str, method: str, params: dict, timeout: int):
+    """One Bot API GET by the first route that answers, raising only if none did.
+
+    A bad status from one route is not a final answer while another route is untried —
+    a 502 from the relay's nginx is the relay speaking, not the vendor, and treating it
+    as an answer would make a dead relay indistinguishable from a quiet channel."""
+    errors = []
+    for base in _bases():
+        url = f"{base}/bot{token}/{method}"
+        try:
+            async with httpx.AsyncClient(timeout=timeout + 10) as client:
+                resp = await client.get(url, params=params)
+            resp.raise_for_status()
+            return resp
+        except Exception as e:
+            errors.append(f"{base}: {type(e).__name__}: {e}")
+    raise RuntimeError("; ".join(errors))
 
 
 async def _get_updates(token: str, offset: int, timeout: int):
-    """One getUpdates call. Returns the list of update dicts (possibly empty)."""
-    url = _API.format(token=token, method="getUpdates")
+    """One getUpdates call. Returns the list of update dicts (possibly empty).
+
+    The long-poll `timeout` travels to whichever route answers untouched: the relay's
+    read timeout is sized against it, and shrinking it to fit a route would turn long
+    polling into an error every cycle."""
     params = {"offset": offset, "timeout": timeout,
               "allowed_updates": '["channel_post","message"]'}
-    async with httpx.AsyncClient(timeout=timeout + 10) as client:
-        resp = await client.get(url, params=params)
-    resp.raise_for_status()
+    resp = await _api_get(token, "getUpdates", params, timeout)
     return resp.json().get("result", [])
 
 
 async def _delete_webhook(token: str) -> None:
-    url = _API.format(token=token, method="deleteWebhook")
-    async with httpx.AsyncClient(timeout=10) as client:
-        await client.get(url)
+    await _api_get(token, "deleteWebhook", {}, 0)
 
 
 async def _drain_backlog(token: str) -> int:

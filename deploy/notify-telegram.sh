@@ -60,6 +60,19 @@ if [ ! -x "$ALERT_SENDER" ]; then
     logger -t notify-telegram "no alert sender at $ALERT_SENDER for ${UNIT}" 2>/dev/null || true
     exit 0
 fi
-"$ALERT_SENDER" "$TEXT" || logger -t notify-telegram \
+"$ALERT_SENDER" "$TEXT"
+rc=$?
+if [ "$rc" -eq 2 ]; then
+    # 2 is the sender's name for "misconfigured, nothing sent and nothing held". This unit
+    # is itself the OnFailure= handler of another, so the only report left is its own state:
+    # exiting 2 marks sms-gate-notify@... failed in systemctl --failed, which needs no
+    # credentials to read. (The missing-sender branch above stays exit 0: a notifier that
+    # fails loudly on an installation gap turns one fault into two.)
+    logger -t notify-telegram \
+        "ALERT NOT SENT NOR HELD for ${UNIT}: the alert sender has no credentials — fix ALERT_BOT_TOKEN/ALERT_CHAT_ID" \
+        2>/dev/null || true
+    exit 2
+fi
+[ "$rc" -ne 0 ] && logger -t notify-telegram \
     "alert for ${UNIT} held for later delivery" 2>/dev/null || true
 exit 0
