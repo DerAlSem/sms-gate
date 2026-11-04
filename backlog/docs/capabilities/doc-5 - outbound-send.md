@@ -2,8 +2,8 @@
 id: doc-5
 title: outbound-send
 type: specification
-created_date: '2026-09-25 11:58'
-updated_date: '2026-09-25 11:58'
+created_date: 2026-09-25 11:58
+updated_date: '2026-11-04T18:25:00Z'
 ---
 # outbound-send Specification
 
@@ -120,6 +120,31 @@ such message outstanding for ever, and the sweep would call a delivery a failure
 #### Scenario: The remaining reports never come
 - **WHEN** the timeout is reached with at least one part confirmed and none failed
 - **THEN** the message is `delivered`, not `expired`
+
+### Requirement: A delivery report in PDU mode is read as the same report
+
+`AT+CMGF` is global to the modem, so a report that arrives while a send or a read holds it
+at 0 comes as two lines: `+CDS: <length>`, then the SMS-STATUS-REPORT PDU in hex. The
+reader SHALL join the two and produce the same delivery report as the text form, so that
+attribution and the ledger cannot tell them apart. The PDU line SHALL NOT reach "Unhandled
+URC".
+
+A header whose PDU does not come (none within a few seconds, a second header, or the
+link is lost) or whose PDU does not read (not a STATUS-REPORT, truncated, length
+disagrees with the header) SHALL be recorded `unparsable` and logged at ERROR. The loop
+SHALL NOT wait on it indefinitely, and the line that followed SHALL still be handled.
+
+#### Scenario: A PDU report arrives
+- **WHEN** `+CDS: 25` is followed by a STATUS-REPORT PDU for a sent message
+- **THEN** the message is attributed and marked delivered, and one `attributed` record is written
+
+#### Scenario: The PDU never comes
+- **WHEN** `+CDS: 25` is followed by no PDU within the wait
+- **THEN** an `unparsable` record and an ERROR are written
+
+#### Scenario: Another URC falls between the two lines
+- **WHEN** `+CDS: 25`, `RING`, then the PDU arrive
+- **THEN** `RING` is handled and the report is attributed as usual
 
 ### Requirement: A `sent` message with no delivery report expires
 

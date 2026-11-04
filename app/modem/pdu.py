@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 
 from app.modem.gsm7 import GSM7_BASIC as _GSM7_BASIC, GSM7_EXT as _GSM7_EXT
 
@@ -165,3 +166,72 @@ def _parse_udh(ud: bytes) -> tuple[ConcatInfo | None, int]:
             concat = ConcatInfo(ref=(data[0] << 8) | data[1], total=data[2], seq=data[3])
         i += 2 + ielen
     return concat, udh_octets
+
+
+@dataclass
+class StatusReportPdu:
+    """SMS-STATUS-REPORT (TP-MTI=2): the network's account of one earlier submit."""
+    mr: int                 # TP-MR of the submit this reports on
+    recipient: str | None   # TP-RA, as the network wrote it
+    scts: datetime | None   # when the SMSC took the submit
+    dt: datetime | None     # when the network reached its verdict
+    st: int                 # TP-ST, 0 = delivered
+
+
+def _decode_scts_aware(data: bytes) -> datetime | None:
+    """Seven-octet timestamp -> aware datetime; unreadable is None, never a wrong date.
+
+    The timezone octet is BCD-swapped quarters of an hour with the sign in bit 3.
+    """
+    if len(data) != 7:
+        return None
+    s = _swap_nibbles(data[:6])
+    tz = data[6]
+    negative = bool(tz & 0x08)
+    tz &= 0xF7
+    quarters = f"{tz & 0x0F:X}{tz >> 4:X}"
+    try:
+        offset = timedelta(minutes=15 * int(quarters)) * (-1 if negative else 1)
+        return datetime(
+            2000 + int(s[0:2]), int(s[2:4]), int(s[4:6]),
+            int(s[6:8]), int(s[8:10]), int(s[10:12]),
+            tzinfo=timezone(offset),
+        )
+    except ValueError:
+        return None
+
+
+def decode_status_report(pdu_hex: str) -> StatusReportPdu:
+    """Parse SMS-STATUS-REPORT as the modem prints it after `+CDS: <len>`.
+
+    The modem includes the SMSC prefix (`+CDS` length counts the TPDU only). ValueError
+    — if this is not a STATUS-REPORT or the PDU is corrupt.
+    """
+    try:
+        return _decode_status_report(bytes.fromhex(pdu_hex.strip()))
+    except (IndexError, ValueError) as e:
+        raise ValueError(f"bad PDU: {e}") from e
+
+
+def _decode_status_report(b: bytes) -> StatusReportPdu:
+    pos = 1 + b[0]
+    fo = b[pos]
+    pos += 1
+    if fo & 0x03 != 0x02:
+        raise ValueError(f"not SMS-STATUS-REPORT: first octet 0x{fo:02X}")
+    mr = b[pos]
+    pos += 1
+    addr_len = b[pos]
+    addr_type = b[pos + 1]
+    addr_bytes = (addr_len + 1) // 2
+    raw = b[pos + 2:pos + 2 + addr_bytes]
+    if len(raw) != addr_bytes:
+        raise ValueError("TP-RA truncated")
+    recipient = _decode_address(addr_len, addr_type, raw) if addr_len else None
+    pos += 2 + addr_bytes
+    if len(b) < pos + 15:
+        raise ValueError("status report truncated")
+    scts = _decode_scts_aware(b[pos:pos + 7])
+    dt = _decode_scts_aware(b[pos + 7:pos + 14])
+    st = b[pos + 14]
+    return StatusReportPdu(mr=mr, recipient=recipient, scts=scts, dt=dt, st=st)

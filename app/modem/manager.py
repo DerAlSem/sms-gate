@@ -23,7 +23,7 @@ from app.lookup.operator import cached_operator, resolve_within_bound
 from app.verification.dispatch import announce_verification_outcomes
 from app.verification.probes import build_probes
 from app.modem.parser import (
-    parse_cds, parse_clip, parse_cmti, parse_cmgr_pdu, parse_cmgl_pdu, describe_tp_status,
+    parse_cds, parse_cds_pdu, is_cds_pdu_header, parse_clip, parse_cmti, parse_cmgr_pdu, parse_cmgl_pdu, describe_tp_status,
 )
 from app.phone import validate_and_normalize
 from app.modem.pdu import decode_deliver, inbound_pdu_key
@@ -72,6 +72,11 @@ def _is_permanent_status(code: int) -> bool:
     """GSM 03.40 TP-Status: 0x40–0x5F = permanent error (SC stops trying)."""
     return 0x40 <= code <= 0x5F
 
+
+# The PDU line of a PDU-mode delivery report, and how long it may trail its `+CDS: <len>`
+# header before the header is given up on as a lost report.
+_HEX_LINE = re.compile(r"^(?:[0-9A-Fa-f]{2})+$")
+_CDS_PDU_WAIT = 5.0
 
 _WD_INTERVAL = 60
 _WD_FAIL_THRESHOLD = 3
@@ -928,7 +933,12 @@ class ModemManager:
         # they are in service.
         await self._await_link_restored()
         buf = b''
+        # `+CDS: <len>` waiting for its PDU line: (header, monotonic time it arrived).
+        pending_cds: tuple[str, float] | None = None
         while True:
+            if pending_cds is not None and time.monotonic() - pending_cds[1] > _CDS_PDU_WAIT:
+                await self._on_cds_pdu(pending_cds[0], None)
+                pending_cds = None
             try:
                 chunk = await self._reader_link.read_urc(timeout=1.0)
             except asyncio.TimeoutError:
@@ -943,6 +953,9 @@ class ModemManager:
                 # one coordinated recovery either puts this port back or ends the process.
                 logger.warning("Reader link lost: %s", e)
                 buf = b''      # a half-line from before the outage is not a URC
+                if pending_cds is not None:
+                    await self._on_cds_pdu(pending_cds[0], None)
+                    pending_cds = None
                 await self._await_link_restored()
                 continue
             buf += chunk
@@ -954,7 +967,21 @@ class ModemManager:
                     continue
                 logger.debug("Serial read: %r", decoded)
 
-                if decoded.startswith('+CDS:'):
+                if pending_cds is not None and _HEX_LINE.match(decoded):
+                    header = pending_cds[0]
+                    pending_cds = None
+                    await self._on_cds_pdu(header, decoded)
+                    continue
+                # Any other line is handled as usual and the header keeps waiting: a
+                # RING or +CLIP can land between the two lines of one report. The wait
+                # is bounded by the check at the top of the loop.
+
+                if is_cds_pdu_header(decoded):
+                    if pending_cds is not None:
+                        # A second header: the first one's PDU is not coming.
+                        await self._on_cds_pdu(pending_cds[0], None)
+                    pending_cds = (decoded, time.monotonic())
+                elif decoded.startswith('+CDS:'):
                     await self._on_cds_line(decoded)
                 elif decoded == 'RING' or decoded.startswith('+CLIP:'):
                     # Guarded exactly as `+CDS` is, and for the same reason: losing this
@@ -1099,6 +1126,24 @@ class ModemManager:
             logger.error("Could not parse a +CDS line: %r", line)
             await self._record_report(raw_line=line, outcome="unparsable")
             return
+        await self._deliver_report(report, line)
+
+    async def _on_cds_pdu(self, header: str, pdu: str | None) -> None:
+        """A report in PDU mode: `+CDS: <len>` and the PDU hex that followed it.
+
+        Same outcomes as the text form. `pdu` is None when the second line never came
+        (or was a different URC); that is recorded as unparsable, as is a PDU that does
+        not read — the report is lost either way and must not be lost silently.
+        """
+        report = parse_cds_pdu(header, pdu) if pdu else None
+        if report is None:
+            raw = f"{header}\n{pdu}" if pdu else header
+            logger.error("Could not parse a +CDS PDU report: %r", raw)
+            await self._record_report(raw_line=raw, outcome="unparsable")
+            return
+        await self._deliver_report(report, report.raw_line)
+
+    async def _deliver_report(self, report, line: str) -> None:
         try:
             await self._handle_cds(report)
         except Exception:

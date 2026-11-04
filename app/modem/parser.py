@@ -2,6 +2,8 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from app.modem.pdu import decode_status_report
+
 
 @dataclass
 class DeliveryReport:
@@ -235,6 +237,39 @@ def parse_cds(line: str) -> DeliveryReport | None:
         submitted_at=parse_scts(match.group(3)),
         discharged_at=parse_scts(match.group(4)),
         raw_line=line,
+    )
+
+
+_CDS_PDU_HEADER = re.compile(r'^\+CDS:\s*(\d+)\s*$')
+
+
+def is_cds_pdu_header(line: str) -> bool:
+    """`+CDS: <length>` — the first of the two lines a PDU-mode report arrives as."""
+    return _CDS_PDU_HEADER.match(line.strip()) is not None
+
+
+def parse_cds_pdu(header: str, pdu_hex: str) -> DeliveryReport | None:
+    """Report from the two-line PDU form, or None when the PDU does not read.
+
+    The result is the same DeliveryReport the text form produces, so attribution and the
+    ledger cannot tell the two apart. The header's length is deliberately not enforced:
+    firmwares differ on whether it counts the SMSC prefix, and a PDU that decoded as a
+    STATUS-REPORT is better evidence than a count we only know from the specification.
+    """
+    if not _CDS_PDU_HEADER.match(header.strip()):
+        return None
+    try:
+        sr = decode_status_report(pdu_hex)
+    except ValueError:
+        return None
+    return DeliveryReport(
+        modem_ref=sr.mr,
+        delivered=(sr.st == 0),
+        status_code=sr.st,
+        recipient=sr.recipient,
+        submitted_at=sr.scts,
+        discharged_at=sr.dt,
+        raw_line=f"{header.strip()}\n{pdu_hex.strip()}",
     )
 
 

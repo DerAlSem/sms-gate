@@ -3,9 +3,11 @@ id: SG-49
 title: >-
   +CDS в PDU-форме не разбирается: отчёт о доставке теряется, если пришёл при
   CMGF=0
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@worktree-cds-pdu-report'
 created_date: '2026-11-04T18:20:00Z'
+updated_date: '2026-11-04T18:25:00Z'
 labels:
   - bug
 dependencies: []
@@ -21,9 +23,15 @@ ordinal: 49000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Reader loop склеивает '+CDS: <len>' и следующую строку с PDU-hex в одно событие; PDU-строка не уходит в 'Unhandled URC'
-- [ ] #2 Декодер SMS-STATUS-REPORT достаёт из PDU mr, получателя, scts, dt и st; получается тот же DeliveryReport, что у текстовой формы
-- [ ] #3 PDU-отчёт проходит ту же атрибуцию и запись в реестр, что текстовый (тест end-to-end по образцу tests/test_cds_attribution.py)
-- [ ] #4 Если после '+CDS: <len>' PDU не пришёл или не разбирается — запись unparsable и ERROR сохраняются, чтение не зависает
-- [ ] #5 Тест с реальным образцом PDU-отчёта (сняты с модема EP06 или по спецификации 3GPP TS 23.040, источник указан в тесте)
+- [x] #1 Reader loop склеивает '+CDS: <len>' и следующую строку с PDU-hex в одно событие; PDU-строка не уходит в 'Unhandled URC'
+- [x] #2 Декодер SMS-STATUS-REPORT достаёт из PDU mr, получателя, scts, dt и st; получается тот же DeliveryReport, что у текстовой формы
+- [x] #3 PDU-отчёт проходит ту же атрибуцию и запись в реестр, что текстовый (тест end-to-end по образцу tests/test_cds_attribution.py)
+- [x] #4 Если после '+CDS: <len>' PDU не пришёл или не разбирается — запись unparsable и ERROR сохраняются, чтение не зависает
+- [x] #5 Тест с реальным образцом PDU-отчёта (сняты с модема EP06 или по спецификации 3GPP TS 23.040, источник указан в тесте)
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Ждёт тебя: выкат (ship-sms-gate) — по твоему слову. НЕ проверено: на проде запись unparsable с '+CDS: 25' и PDU следом; образец PDU собран вручную по 3GPP TS 23.040 (захвата с EP06 нет), длина в заголовке не сверяется — прошивки расходятся в том, считают ли SMSC-префикс. Сделано: decode_status_report (pdu.py), parse_cds_pdu (parser.py), склейка двух строк в reader_loop с ожиданием 5 с, сброс в unparsable+ERROR при потере PDU/втором заголовке/обрыве линка; посторонний URC между строками не теряет отчёт; дока outbound-send; 1581 тест зелёный. Найдено: три декодера SCTS (pdu, parser, новый) — не сведены.
+<!-- SECTION:FINAL_SUMMARY:END -->
