@@ -208,6 +208,33 @@ def test_no_contact_is_ever_imported(tmp_path):
     assert "DeleteContacts" not in made[0].invoked()
 
 
+# --- SG-48: the account's name, cached where it is free -------------------------------
+
+
+def test_the_username_is_cached_at_the_connect_for_the_operator(tmp_path):
+    """The brand map holds a number where an operator reads a name. The @username is
+    taken at the connect — the one moment it is free — because the alert that wants it
+    fires precisely when the network cannot be asked."""
+    route, _ = make_route(tmp_path)
+    assert route.account_display(ACCOUNT) == ACCOUNT, "nothing seen yet: the number"
+    asyncio.run(offer(route))
+    assert route.account_display(ACCOUNT) == "@gmplus_support"
+
+
+def test_an_account_with_no_username_falls_back_to_the_number(tmp_path):
+    made = []
+
+    def factory(**kwargs):
+        client = FakeClient(**kwargs)
+        client.me = FakeUser(user_id=int(ACCOUNT), username=None)
+        made.append(client)
+        return client
+
+    route, _ = make_route(tmp_path, factory=factory)
+    asyncio.run(offer(route))
+    assert route.account_display(ACCOUNT) == ACCOUNT
+
+
 def test_the_same_message_cannot_be_delivered_twice_by_the_same_account(tmp_path):
     """`random_id` is derived from the message and the account, not drawn at random.
 

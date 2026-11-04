@@ -61,12 +61,22 @@ class Attempt:
     be recovered only by matching on `reason`, which is the invented verdict
     `messenger-delivery` forbids.
 
+    `refused_by_vendor` is the same doctrine one step wider: True only when the vendor's
+    own named error was classified — every row of `tg_errors` is the server answering and
+    refusing the request — and False for everything that never heard the vendor answer: a
+    connect or resolve that failed before anything was sent, a session file that is
+    missing, an exception that escaped the route. The alert that reads it (SG-48) words
+    the second kind as "the account could not be asked", never as Telegram refusing —
+    an outage of ours read as a ban is the lie this field exists to prevent, and it is
+    knowable only here, for the same reason as `limits_account`.
+
     It is deliberately **not** how the ladder decides anything. The outcome already says
     `unavailable`; this only says why, to the operator.
     """
     outcome: Outcome
     reason: str = ""
     limits_account: bool = False
+    refused_by_vendor: bool = False
 
 
 @runtime_checkable

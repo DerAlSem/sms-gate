@@ -43,9 +43,14 @@ class FakeRoute:
     def __init__(self, *answers):
         self.answers = list(answers) or [Attempt(Outcome.ACCEPTED)]
         self.offers = []
+        #: what the route's connect-time username cache would have said, by account
+        self.display_names: dict[str, str] = {}
 
     def configured(self):
         return True
+
+    def account_display(self, account):
+        return self.display_names.get(account, account)
 
     async def offer(self, **kw):
         self.offers.append(kw)
@@ -354,6 +359,51 @@ def test_our_own_limit_is_not_reported_as_telegram_refusing(wired, alerts):
     _run(body, limits=limits)
     assert alerts and "Telegram was not contacted" in alerts[-1], alerts
     assert not alerts[-1].startswith("Telegram refused")
+
+
+# --- SG-48: the alert says whose refusal it was, and names the account ---------------
+
+
+def test_a_vendor_refusal_is_reported_as_telegram_refusing(wired, alerts):
+    wired.answers = [Attempt(Outcome.UNAVAILABLE, reason="this account is limited",
+                             refused_by_vendor=True)]
+
+    async def body():
+        await _place()
+
+    _run(body)
+    assert alerts and "Telegram refused the account" in alerts[-1], alerts
+
+
+def test_an_unreachable_rung_is_not_reported_as_telegram_refusing(wired, alerts):
+    """The incident of 04.11.2026: three hours of our own DNS went out as «Telegram
+    refused the account … until the account is restored», which an operator rightly
+    reads as a ban. A connect that failed never heard Telegram answer."""
+    wired.answers = [Attempt(
+        Outcome.UNAVAILABLE,
+        reason=f"connect failed before anything was sent from {ACCOUNT}: "
+               f"TimeoutError: no answer")]
+
+    async def body():
+        await _place(modem=Modem())
+
+    _run(body)
+    assert alerts and "could not be asked" in alerts[-1], alerts
+    assert "not Telegram refusing the account" in alerts[-1], alerts
+
+
+def test_the_alert_names_the_account_the_route_last_saw(wired, alerts):
+    """The brand map holds a number; the @username lives in the route's connect-time
+    cache, and the alert reads that cache rather than inventing a name of its own."""
+    wired.display_names[ACCOUNT] = "@named_by_connect"
+    wired.answers = [Attempt(Outcome.UNAVAILABLE, reason="limited",
+                             refused_by_vendor=True)]
+
+    async def body():
+        await _place()
+
+    _run(body)
+    assert alerts and "@named_by_connect" in alerts[-1], alerts
 
 
 # --- tg_user stands in front of the rule, never inside it (26.09.2026) ----------------

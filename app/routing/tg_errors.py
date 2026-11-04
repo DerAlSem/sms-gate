@@ -157,6 +157,11 @@ def outcome_for(exc: BaseException) -> Attempt | None:
     all. Two statements of one invariant mean nobody can tell which is load-bearing, and
     the one the alert does not read is the one that would have drifted.
 
+    `refused_by_vendor` is True on every row by construction — each row is the server's
+    answer — and it is what the rung's alert (SG-48) reads to say «Telegram refused the
+    account» only when Telegram in fact answered. What this table cannot name never gets
+    the flag, so the alert words it as ours or the network's, never as a refusal.
+
     It is deliberately **not** the only thing between a dead account and silence: 5.5's
     aggregate alert — N consecutive non-acceptances — is the load-bearing one, because an
     alert conditioned on recognising "limited" is satisfied by an implementation that never
@@ -165,7 +170,8 @@ def outcome_for(exc: BaseException) -> Attempt | None:
     row = TABLE.get(getattr(type(exc), "ID", None) or "")
     if row is None:
         return None
-    return Attempt(row.outcome, reason=_reason(row, exc), limits_account=row.limits_us)
+    return Attempt(row.outcome, reason=_reason(row, exc), limits_account=row.limits_us,
+                   refused_by_vendor=True)
 
 
 def _reason(row: Row, exc: BaseException) -> str:

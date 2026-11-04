@@ -3,7 +3,7 @@ id: doc-8
 title: verification-tg-user
 type: specification
 created_date: '2026-09-26 15:37'
-updated_date: '2026-09-27 05:21'
+updated_date: '2026-11-04 15:05'
 ---
 # verification-tg-user Specification
 
@@ -69,7 +69,7 @@ anything. An application with no verification template SHALL likewise be `INCAPA
 |---|---|---|
 | `accepted` | `CARRIED` | the verification is carried by `tg_user` |
 | `miss` (no Telegram on the number, or hidden from lookup by phone) | `DECLINED` | the ladder moves to the next rung |
-| `unavailable` (session, ban, flood, our failure) | `REFUSED` | loud alert naming the account; the ladder moves on |
+| `unavailable` (session, ban, flood, our failure) | `REFUSED` | loud alert naming the account and whose refusal it was (SG-48); the ladder moves on |
 | `indeterminate` (no answer in time) | `UNANSWERED` | the ladder moves on; a duplicate code is accepted |
 
 A `tg_user` refusal SHALL NOT withhold the modem (`sms_out`); only a paid vendor's refusal
@@ -83,6 +83,35 @@ offer finishes on its own bound, so the session file is never left locked.
 #### Scenario: Our own limit refuses
 - **WHEN** the account's hourly allowance is spent
 - **THEN** the rung answers `REFUSED`, the alert says the limit is ours (fixed in `messenger_limits`), not Telegram's
+
+### Requirement: The refusal alert says whose refusal it was, and names the account
+
+An `unavailable` alert SHALL name the account by its `@username` when a connect of the
+running process has seen one (`get_me`, cached on the route), else by the account string
+the brand map holds; reading the name SHALL NOT touch the network — the alert fires
+precisely when the network may be the thing that died. The text SHALL say which of the
+three causes refused, and SHALL NOT blame Telegram for a refusal Telegram did not make
+(SG-48: three hours of our own DNS degradation on 04.11.2026 went out as «Telegram
+refused the account … until the account is restored», which reads as a ban):
+
+- this gateway's own limit — «Telegram was not contacted», fixed in `messenger_limits`;
+- Telegram refusing the account — a named vendor error (`refused_by_vendor` on the
+  attempt), «until the account is restored»;
+- the rung unreachable — a connect or resolve that failed before anything was sent,
+  including local faults such as `database is locked`: «the account could not be asked»,
+  ours or the network's.
+
+Which of the three it was SHALL be carried machine-readable on the route's attempt
+(`refused_by_vendor`), never recovered by matching the reason text — the invented verdict
+the messenger spec forbids.
+
+#### Scenario: DNS outage during connect
+- **WHEN** connect fails with a timeout and no named vendor error
+- **THEN** the alert says the account could not be asked and the failure is ours or the network's, and the codes go by the rung below
+
+#### Scenario: The account is named without asking the network
+- **WHEN** the brand map holds a number and a connect of the running process saw `@username`
+- **THEN** the alert names `@username`; no network call is made for the alert
 
 ### Requirement: A miss is final — no contact is imported to get past it
 

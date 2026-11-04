@@ -191,6 +191,7 @@ class TelegramUserRoute:
         self._margin = float(margin_seconds)
         self._clients: dict[str, object] = {}
         self._locks: dict[str, asyncio.Lock] = {}
+        self._usernames: dict[str, str] = {}
 
     # ------------------------------------------------------------------ the interface
 
@@ -276,6 +277,16 @@ class TelegramUserRoute:
             return self._outcome_for(exc, step=_Step.SEND, account=account)
 
         return Attempt(Outcome.ACCEPTED, reason=f"telegram accepted it from {account}")
+
+    def account_display(self, account: str) -> str:
+        """The name an operator reads for this account: `@username` when a connect of
+        this process saw one, the account itself when none was ever seen.
+
+        A read of the connect-time cache and nothing else — no network, ever: the alert
+        that asks (SG-48) fires precisely when the network is the thing that died, and a
+        fallback to the number is honest where a lookup would hang or lie.
+        """
+        return self._usernames.get(account) or account
 
     # ------------------------------------------------------------------- classification
 
@@ -404,6 +415,14 @@ class TelegramUserRoute:
                     f"{_name_of(me)}, not as {account!r} — refusing to send under an "
                     "account this message's brand does not own"
                 )
+
+            username = getattr(me, "username", None)
+            if username:
+                # The account's name, cached at the one moment it is free — the connect —
+                # because the alert that wants it (SG-48) fires precisely when the network
+                # cannot be asked, and the brand map holds a number where an operator
+                # reads a name.
+                self._usernames[account] = f"@{username}"
 
             self._clients[account] = client
             return client

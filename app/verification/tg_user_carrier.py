@@ -32,9 +32,12 @@ deduplicate one against the other and deliver neither. Negated, the two spaces c
 and the tables keep the shape the messengers branch gives them, so that branch merges
 without touching them.
 
-**`unavailable` is a refusal of us, and it is loud and names the account.** A dead
-session, a ban, a flood wait or our own bound: the person may well be reachable, we are
-not. By the owner's decision of 25.09.2026 this does **not** withhold the modem the way a
+**`unavailable` is a refusal of us, and it is loud and names the account — and since
+SG-48, names whose refusal it was.** A dead session, a ban, a flood wait or our own
+bound: the person may well be reachable, we are not. The alert says which of the three
+causes refused — our bound, Telegram, or nobody (the network) — because an outage of
+ours read as a ban is the lie the incident of 04.11.2026 paid for. By the owner's
+decision of 25.09.2026 this does **not** withhold the modem the way a
 paid vendor's refusal does (`ladder.walk`) — one support account somebody forgot to renew
 must not be able to silence every GM+ code.
 
@@ -229,7 +232,7 @@ def carrier(verification_id: int, *, app_id: str):
         await _record(lid, phone=phone, brand=brand, account=account, attempt=attempt)
 
         if attempt.outcome is Outcome.UNAVAILABLE:
-            _alert(account, attempt.reason)
+            _alert(account, attempt.reason, vendor_refused=attempt.refused_by_vendor)
         return ladder.Attempt(outcome=_OUTCOME[attempt.outcome], route=TG_USER,
                               reason=attempt.reason)
 
@@ -308,22 +311,45 @@ def _settled_late(task: asyncio.Task) -> None:
                     task.result().outcome.value, task.result().reason)
 
 
-def _alert(account: str, reason: str, *, ours: bool = False) -> None:
+def _named(account: str) -> str:
+    """The account as an operator reads it: `@username` when a connect of this process
+    saw one, the number otherwise. A cache read on the route, never a network call —
+    SG-48: the incident showed digits where a name belonged, and the name is cached at
+    the connect precisely so that the alert never has to ask the network."""
+    rung = route()
+    return rung.account_display(account) if rung is not None else account
+
+
+def _alert(account: str, reason: str, *, ours: bool = False,
+           vendor_refused: bool = False) -> None:
     """Loud, naming the account — and naming whose refusal it was.
 
-    Our own bound refusing is not Telegram refusing: the first is fixed in
-    `messenger_limits`, the second in the account's session, and an operator paged about
-    one and sent to look at the other loses the time the alert was for.
+    Three causes, three texts. Our own bound refusing is fixed in `messenger_limits`, a
+    vendor refusal in the account's session, and an unreachable rung — our DNS, our
+    locked session file, a severed network — in neither. The incident of 04.11.2026 paid
+    for the third text: three hours of it went out as «Telegram refused the account …
+    until the account is restored», which an operator rightly reads as a ban.
     """
     from app.alerting import notify
 
+    name = _named(account)
     if ours:
-        text = (f"the tg_user account {account} was not asked to send: this gateway's own "
+        text = (f"the tg_user account {name} was not asked to send: this gateway's own "
                 f"limit refused it ({reason}); Telegram was not contacted. Verification "
                 f"codes are going to the rung below it until the limit allows it again or "
                 f"messenger_limits is changed")
+        kind = "limit"
+    elif vendor_refused:
+        text = (f"Telegram refused the account {name} rather than the subscriber "
+                f"({reason}) — verification codes are going to the rung below it until "
+                f"the account is restored")
+        kind = "vendor"
     else:
-        text = (f"Telegram refused the account {account} rather than the subscriber "
-                f"({reason}) — verification codes are going to the rung below it until the "
-                f"account is restored")
-    notify("routing", text, dedup_extra=f"tg_user:{account}:{'limit' if ours else 'vendor'}")
+        text = (f"the tg_user account {name} could not be asked ({reason}) — this "
+                f"gateway or the network failed before anything was sent, which is not "
+                f"Telegram refusing the account; verification codes are going to the "
+                f"rung below it while the rung is unreachable")
+        kind = "unreachable"
+    # The dedup key stays on the raw account: the display name may be learnt mid-incident
+    # and must not turn one outage into two pages.
+    notify("routing", text, dedup_extra=f"tg_user:{account}:{kind}")

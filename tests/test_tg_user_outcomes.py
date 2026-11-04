@@ -201,3 +201,24 @@ def test_the_wrapper_asks_the_table_first(tmp_path):
     assert attempt.outcome is Outcome.UNAVAILABLE
     assert "@spambot" in attempt.reason
     assert ACCOUNT in attempt.reason
+
+
+# ------------------------------------------- SG-48: whose refusal was it, machine-readable
+
+
+def test_a_named_vendor_error_says_the_vendor_answered():
+    """The alert's wording hangs on this flag: «Telegram refused the account» is true
+    only when Telegram in fact answered, and every row of the table is the server's own
+    answer refusing the request."""
+    attempt = tg_errors.outcome_for(errors.FloodWait(value=42))
+    assert attempt.refused_by_vendor
+
+
+def test_a_failure_before_the_send_does_not_say_the_vendor_answered(tmp_path):
+    """The incident of 04.11.2026: a DNS timeout during connect went out as «Telegram
+    refused the account». The step floor knows better — nothing was sent, and nobody
+    answered."""
+    route, _ = _route_raising(tmp_path, "ResolvePhone", TimeoutError("no answer in window"))
+    attempt = asyncio.run(offer(route))
+    assert attempt.outcome is Outcome.UNAVAILABLE
+    assert not attempt.refused_by_vendor
