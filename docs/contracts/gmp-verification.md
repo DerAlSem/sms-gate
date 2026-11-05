@@ -1,6 +1,6 @@
 # Contract: GM+ login codes through the sms-gate verification door
 
-**Revision 2 — 2026-11-05** (tasks SG-52; revision 1 was SG-32). What changed against
+**Revision 2 — 2026-11-05** (task SG-52; revision 1 was SG-32). What changed against
 revision 1, so GM+ can cite it: Telegram is no longer a gateway route for GM+ (§0, §2.2,
 §4); the selection rule is "the first of `sms_out` / `flash_call` the gateway offers"
 (§2.2, §3); the gateway is the LAST rung of the GM+ ladder, reached only after GM+'s own
@@ -57,7 +57,9 @@ Request (`extra="forbid"`: any other field → 422; supplying `code` → 422):
             {"route": "flash_call", "instruction": "Wait for a call…", "number": null}]}
 ```
 - `routes`: rungs that can carry this number now, in the gateway's configured order. For
-  `gmp_app` they are drawn from `sms_out` and `flash_call`. Until the gateway is switched
+  `gmp_app` they are drawn from `sms_out` and `flash_call`. **For a МегаФон number the list
+  is `flash_call` alone**: the gateway has proved that MegaFon refuses its SMS, so no
+  `sms_out` is offered. That is the normal answer for those subscribers, not a fault. Until the gateway is switched
   over (§7) the list may still contain `tg_user` / `tg_gateway`; GM+ ignores them (§2.2).
 - `instruction` is English and is **not** for display to GM+ users (see §4).
 
@@ -199,6 +201,11 @@ reaches the gateway, expected an SMS (and, separately, a flash call), then a suc
 - Moving the Telegram session of the service account from the gateway to GM+ is **one
   action together with setting the denial above**: one session in two places makes Telegram
   drop both (`AUTH_KEY_DUPLICATED`). Do both, or neither.
+- For МегаФон subscribers `flash_call` is the only rung left once Telegram is closed (§0), so
+  when it cannot carry — empty uCaller balance, the paid-attempts ceiling
+  (`verification_paid_per_hour` / `verification_paid_per_day`) reached, `may_spend` off —
+  `POST /verifications` answers `422 no_route_available` for them. Set
+  `flash_call_balance_floor` so the alert comes before the money runs out.
 - `flash_call` carries only with a funded uCaller account (`ucaller_key`,
   `ucaller_service_id`) and `may_spend` enabled for `gmp_app`; without either, only
   `sms_out` is offered, and the flow above still works.
