@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Re-enable IMS and reboot the modem: AT+QCFG="ims",1 then AT+CFUN=1,1.
+"""Re-enable IMS and reboot the modem: QCFG ims,1 + QIMSCFG ims_enable,1, then CFUN=1,1.
+
+QIMSCFG "ims_enable" is a second switch (since R03A05) that read 0,0 on 05.11.2026
+while QCFG ims already read 1; undo with AT+QIMSCFG="ims_enable",0.
 
 The IMS admission on the EP06-E can be lost while SMS keeps working
 (seen 09.10 and 04.11.2026). docs/modem.md "Turning it on" is this
@@ -21,7 +24,7 @@ import serial
 PORT = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyUSB2"
 CEILING = 900.0           # whole run
 VOLTE_WAIT = 600.0        # after registering, how long to watch for volte_cap=1
-READ = ['AT+QCFG="ims"', "AT+CEREG?", "AT+COPS?", "AT+QNWINFO", "AT+CSQ",
+READ = ['AT+QCFG="ims"', 'AT+QIMSCFG="ims_enable"', 'AT+CLCC', "AT+CEREG?", "AT+COPS?", "AT+QNWINFO", "AT+CSQ",
         'AT+QMBNCFG="list"', 'AT+QMBNCFG="autosel"']
 CEREG = re.compile(r"\+CEREG:\s*\d+\s*,\s*(\d+)")
 IMS = re.compile(r'"ims"\s*,\s*(\d+)\s*,\s*(\d+)')
@@ -82,6 +85,8 @@ def dump(tag):
 reopen(time.monotonic() + 10)
 dump("before")
 say('QCFG ims,1 -> ' + at('AT+QCFG="ims",1'))
+say('QIMSCFG ims_enable,1 -> ' + at('AT+QIMSCFG="ims_enable",1'))
+say('read back -> ' + at('AT+QIMSCFG="ims_enable"'))
 say("CFUN=1,1 -> " + at("AT+CFUN=1,1", 1.0))
 time.sleep(5)
 reopen(T0 + CEILING)
