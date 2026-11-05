@@ -26,12 +26,32 @@ proves nothing about coming back, and says so.
 Needs the command port, so sms-gate must be stopped.
 """
 import re
+import glob
 import sys
+import termios
 import time
 
 import serial
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyUSB2"
+
+def find_port(explicit=None):
+    """First /dev/ttyUSB* that answers AT. Ports renumber after a reset, so the
+    command port is found, never hardcoded. An explicit path wins."""
+    if explicit:
+        return explicit
+    for p in sorted(glob.glob("/dev/ttyUSB*")):
+        try:
+            c = serial.Serial(p, 115200, timeout=1)
+            c.write(b"AT\r")
+            time.sleep(0.4)
+            ok = b"OK" in c.read(200)
+            c.close()
+            if ok:
+                return p
+        except (serial.SerialException, OSError, termios.error):
+            pass
+    return None
+
 BAUD = 115200
 POLL = 1.0
 CEILING = 300.0
@@ -40,6 +60,9 @@ CNMI = "AT+CNMI=2,1,2,1,0"
 CEREG_RE = re.compile(r"\+CEREG:\s*\d+\s*,\s*(\d+)")
 IMS_RE = re.compile(r'"ims"\s*,\s*(\d+)\s*,\s*(\d+)')
 
+PORT = find_port(sys.argv[1] if len(sys.argv) > 1 else None)
+if PORT is None:
+    sys.exit("no /dev/ttyUSB* answers AT: is sms-gate stopped?")
 s = serial.Serial(PORT, BAUD, timeout=1)
 
 

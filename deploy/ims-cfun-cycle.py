@@ -15,13 +15,33 @@ printed before and after. Proof the route is back is a live call to the
 SIM and an `Incoming call from` line in the journal, not this output.
 """
 import re
+import glob
 import sys
 import termios
 import time
 
 import serial
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyUSB2"
+
+def find_port(explicit=None):
+    """First /dev/ttyUSB* that answers AT. Ports renumber after a reset, so the
+    command port is found, never hardcoded. An explicit path wins."""
+    if explicit:
+        return explicit
+    for p in sorted(glob.glob("/dev/ttyUSB*")):
+        try:
+            c = serial.Serial(p, 115200, timeout=1)
+            c.write(b"AT\r")
+            time.sleep(0.4)
+            ok = b"OK" in c.read(200)
+            c.close()
+            if ok:
+                return p
+        except (serial.SerialException, OSError, termios.error):
+            pass
+    return None
+
+EXPLICIT = sys.argv[1] if len(sys.argv) > 1 else None
 CEILING = 1500.0          # whole run
 VOLTE_WAIT = 600.0        # after registering, how long to watch for volte_cap=1
 READ = ['AT+QCFG="ims"', 'AT+QIMSCFG="ims_enable"', 'AT+CLCC', "AT+CEREG?", "AT+COPS?", "AT+QNWINFO", "AT+CSQ",
@@ -64,7 +84,11 @@ def reopen(deadline):
     s = None
     while time.monotonic() < deadline:
         try:
-            cand = serial.Serial(PORT, 115200, timeout=1)
+            port = find_port(EXPLICIT)
+            if port is None:
+                time.sleep(1)
+                continue
+            cand = serial.Serial(port, 115200, timeout=1)
             cand.write(b"AT\r")
             time.sleep(0.4)
             if b"OK" in cand.read(200):
