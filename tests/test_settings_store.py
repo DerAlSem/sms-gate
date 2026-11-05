@@ -19,7 +19,7 @@ def test_spec_has_all_soft_keys():
         "inbound_dispatch", "delivery_dispatch",
         "inbound_dispatch_retries", "inbound_dispatch_timeout",
         "verification_ttl_seconds", "verification_max_attempts",
-        "verification_retention_days", "verification_route_order",
+        "verification_retention_days", "verification_route_order", "verification_denied_routes",
         "verification_probe_timeout", "verification_proof_max_age_seconds",
         "verification_ladder_bound",
         "verification_call_in_ttl_seconds", "gateway_msisdn",

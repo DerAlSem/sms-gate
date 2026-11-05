@@ -17,7 +17,7 @@ class Spec:
     key: str
     type: str          # "bool" | "int" | "posint" | "float" | "str" | "routes"
                        # | "oproutes" | "templates" | "region" | "delays" | "rungs"
-                       # | "callbackbase" | "msisdn"
+                       # | "callbackbase" | "msisdn" | "appdeny"
     default: object
     section: str
     is_secret: bool
@@ -111,6 +111,11 @@ SETTINGS_SPEC: list[Spec] = [
          "call_in,sms_out,flash_call,tg_gateway,sms_in", "Verification", False,
          "Rungs offered, cheapest first (comma-separated). A rung nothing can prove is "
          "never offered, whatever its place here"),
+    # SG-52, the owner's decision of 05.11.2026: rungs an application is not to be carried
+    # by, per application. Blank denies nothing, so shipping the code changes no behaviour.
+    Spec("verification_denied_routes", "appdeny", "", "Verification", False,
+         'Rungs an application is never offered or walked down to: JSON, e.g. '
+         '{"gmp_app": ["tg_user", "tg_gateway"]}. Blank denies nothing'),
     # Bounds the precondition probes **as a whole**, not one by one: otherwise a slow day
     # at one vendor spends the budget the whole answer was promised in.
     Spec("verification_probe_timeout", "float", 5.0, "Verification", False,
@@ -487,6 +492,10 @@ def validate_raw(type_: str, raw: str, route_key: str = "") -> None:
         return
     if type_ == "limits":
         route_config.validate_limits(raw)
+        return
+    if type_ == "appdeny":
+        from app.verification import app_routes
+        app_routes.validate(raw)
         return
     if type_ == "msisdn":
         # Blank is the shipped state and refusing it would make an unconfigured estate

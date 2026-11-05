@@ -120,6 +120,10 @@ SECTIONS: tuple[Section, ...] = (
         _f("verification_route_order", N_("Order of verification rungs"),
            N_("Rungs are tried top to bottom, cheapest first. A rung nothing can prove "
               "is never offered, wherever it stands.")),
+        _f("verification_denied_routes", N_("Rungs an application is denied"),
+           N_("JSON: per application, the rungs it is never offered and never walked "
+              "down to, e.g. {\"gmp_app\": [\"tg_user\", \"tg_gateway\"]}. Blank "
+              "denies nothing.")),
         _f("gateway_msisdn", N_("The gateway's own phone number"),
            N_("The number a subscriber must call or text. Blank means the rungs that "
               "need it are never offered.")),

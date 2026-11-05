@@ -246,6 +246,17 @@ msgstr "Проверка номера"
 msgid "Order of verification rungs"
 msgstr "Порядок ступеней проверки"
 
+msgid "Rungs an application is denied"
+msgstr "Ступени, закрытые приложению"
+
+msgid ""
+"JSON: per application, the rungs it is never offered and never walked down "
+"to, e.g. {\"gmp_app\": [\"tg_user\", \"tg_gateway\"]}. Blank denies nothing."
+msgstr ""
+"JSON: для каждого приложения — ступени, которые ему не предлагают и по "
+"которым не спускаются, например {\"gmp_app\": [\"tg_user\", \"tg_gateway\"]}. "
+"Пусто — ничего не закрыто."
+
 #: app/admin/settings_layout.py:121
 msgid ""
 "Rungs are tried top to bottom, cheapest first. A rung nothing can prove "

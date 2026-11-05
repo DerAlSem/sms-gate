@@ -2,8 +2,8 @@
 id: doc-8
 title: verification-tg-user
 type: specification
-created_date: '2026-09-26 15:37'
-updated_date: '2026-11-04 15:05'
+created_date: 2026-09-26 15:37
+updated_date: '2026-11-05T12:37:00Z'
 ---
 # verification-tg-user Specification
 
@@ -166,3 +166,22 @@ template. Introduced by SG-34 (owner, 26.09.2026: SMS codes go spelled out).
 #### Scenario: Only a Telegram template, only the modem left
 - **WHEN** an application's only template names `tg_user` and the only offered rung is `sms_out`
 - **THEN** `POST /verifications` answers `422 no_template`
+
+### Requirement: An application may be denied rungs
+
+Setting `verification_denied_routes` (JSON `{"app_id": ["route", ...]}`, blank by default,
+every route name checked against the known rungs at save) SHALL name rungs an application
+is never carried by. A denied rung SHALL be absent from `routes` of `POST /verifications`,
+from the re-proof at `POST /verifications/{id}/route` (so selecting it answers
+`422 route_not_offered`) and from the status door's offers; and SHALL be dropped from the
+rungs the ladder walks after the rule's own order, except the rung the consumer selected.
+Blank SHALL deny nothing. Introduced by SG-52 (owner, 05.11.2026: GM+ takes a code over
+`sms_out` and `flash_call` only; Telegram is GM+'s own rung).
+
+#### Scenario: GM+ is denied Telegram
+- **WHEN** the setting is `{"gmp_app": ["tg_user", "tg_gateway"]}`
+- **THEN** `POST /verifications` for `gmp_app` offers neither, and another application's offer is unchanged
+
+#### Scenario: The rule continues past the selected rung to a denied one
+- **WHEN** the rule names `sms_out, tg_gateway, flash_call` for the operator, `gmp_app` is denied `tg_gateway` and selects `sms_out`
+- **THEN** the walk is `sms_out`, `flash_call`

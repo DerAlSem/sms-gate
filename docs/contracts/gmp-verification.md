@@ -1,18 +1,35 @@
 # Contract: GM+ login codes through the sms-gate verification door
 
+**Revision 2 — 2026-11-05** (tasks SG-52; revision 1 was SG-32). What changed against
+revision 1, so GM+ can cite it: Telegram is no longer a gateway route for GM+ (§0, §2.2,
+§4); the selection rule is "the first of `sms_out` / `flash_call` the gateway offers"
+(§2.2, §3); the gateway is the LAST rung of the GM+ ladder, reached only after GM+'s own
+Telegram and Max rungs (§0); a call is for a login code only (§0, §5).
+
 For: the Claude session working in the GM+ codebase (`gmp_app`). Written from the gateway's
-code at `sms-gate` commit `a8324ed` (branch `feature/tg-user-verification`, task SG-32);
-every value below is read from `app/api/router.py`, `app/api/schemas.py` and
-`app/db/queries.py`, not from memory. When this file and the gateway disagree, the gateway
+code at `sms-gate` commit `a8324ed` (branch `feature/tg-user-verification`, task SG-32) and
+amended for revision 2 from the code of branch `task/gmp-login-contract` (SG-52);
+every value below is read from `app/api/router.py`, `app/api/schemas.py`,
+`app/db/queries.py` and `app/verification/app_routes.py`, not from memory. When this file and the gateway disagree, the gateway
 is right — ask its owner, do not guess.
 
 ## 0. Task in one paragraph
 
 GM+ today sends its login code as plain text with `POST /sms/send`. Replace that, for
-login codes only, with the verification door: the gateway mints the code, delivers it as a
-Telegram message from GM+'s own service account (route `tg_user`), falls back on its own to
-SMS or the Telegram Gateway, and checks what the person types. Every other SMS GM+ sends
-stays on `POST /sms/send` unchanged.
+login codes only, with the verification door: the gateway mints the code, delivers it by
+**SMS (`sms_out`) or a flash call (`flash_call`) and nothing else**, and checks what the
+person types. Every other SMS GM+ sends stays on `POST /sms/send` unchanged.
+
+Owner's decision of 05.11.2026, three consequences:
+
+- **Telegram is not a gateway route for GM+.** `tg_user` and `tg_gateway` are never
+  offered to `gmp_app` once the gateway is configured for it (§7); Telegram and Max are
+  GM+'s own rungs, with service accounts GM+ runs itself.
+- **The gateway is the last rung.** GM+ generates the code for its own rungs itself and
+  calls `POST /verifications` only when its ladder has reached the gateway. The gateway
+  mints and carries a code only for a verification GM+ opened here.
+- **A call is for a login code only.** A payment link never goes through `/verifications`
+  at all, by SMS or by call.
 
 ## 1. Transport
 
@@ -36,10 +53,12 @@ Request (`extra="forbid"`: any other field → 422; supplying `code` → 422):
 200:
 ```json
 {"id": 9, "status": "pending",
- "routes": [{"route": "tg_user", "instruction": "Open Telegram…", "number": null},
-            {"route": "sms_out", "instruction": "Wait for an SMS…", "number": null}]}
+ "routes": [{"route": "sms_out", "instruction": "Wait for an SMS…", "number": null},
+            {"route": "flash_call", "instruction": "Wait for a call…", "number": null}]}
 ```
-- `routes`: rungs that can carry this number now, in the gateway's configured order.
+- `routes`: rungs that can carry this number now, in the gateway's configured order. For
+  `gmp_app` they are drawn from `sms_out` and `flash_call`. Until the gateway is switched
+  over (§7) the list may still contain `tg_user` / `tg_gateway`; GM+ ignores them (§2.2).
 - `instruction` is English and is **not** for display to GM+ users (see §4).
 
 422 `detail.error` on create:
@@ -55,17 +74,20 @@ Request (`extra="forbid"`: any other field → 422; supplying `code` → 422):
 
 Request: `{"route": "<one of routes[].route>"}`.
 
-**Selection rule (mandatory): if `routes` contains `tg_user`, send `tg_user`. Otherwise send
-`routes[0].route`.** Do not hard-code any other route name.
+**Selection rule (mandatory): send the first entry of `routes` whose `route` is `sms_out`
+or `flash_call`. Never send a Telegram route (`tg_user`, `tg_gateway`), even if offered. If
+`routes` holds neither of the two, treat it like `no_route_available` (§2.1).** GM+ chooses
+from what the gateway offered; the gateway's order is the preference order. A selected
+Telegram route is refused for `gmp_app` once §7 is done (`route_not_offered`).
 
 200:
 ```json
 {"id": 9, "route": "sms_out", "status": "pending", "reason": null, "code": null}
 ```
-- `route` in the response is the rung that **actually carried** the code. It differs from
-  the one selected whenever Telegram could not deliver (no Telegram account, account
-  limited, no answer): the gateway walks down on its own inside this one request. Drive
-  the UI from the response's `route`, never from what was selected.
+- `route` in the response is the rung that **actually carried** the code. It can differ
+  from the one selected when the selected rung could not deliver and the gateway walked
+  down its own rule inside this one request (never to a Telegram rung for `gmp_app`).
+  Drive the UI from the response's `route`, never from what was selected.
 - `status` is `pending` (code on its way — the normal case) or `failed` (nothing could
   carry it; `reason` says why). It is never `confirmed` here.
 - `code` is always `null` for the routes GM+ will get. The gateway never hands the code to
@@ -109,7 +131,8 @@ Request: `{"code": "4821"}` (string, as typed; four digits).
 ```
 login_code_requested(phone):
     v = POST /verifications {phone}              # §2.1, handle 422/503
-    pick = "tg_user" if "tg_user" in [r.route for r in v.routes] else v.routes[0].route
+    pick = first(r.route for r in v.routes if r.route in ("sms_out", "flash_call"))
+    if pick is None: treat as no_route_available      # §2.2
     s = POST /verifications/{v.id}/route {route: pick}   # §2.2, timeout 15 s
     if s.status == "failed": show "code could not be delivered", offer retry (new verification)
     else: store v.id in the user's login session; show hint for s.route (§4)
@@ -128,32 +151,32 @@ GM+ never sees it.
 
 | `route` | text (ru) |
 |---|---|
-| `tg_user` | «Код отправлен в Telegram от „Сервисный аккаунт GM+“» |
 | `sms_out` | «Код отправлен по SMS» |
-| `tg_gateway` | «Код отправлен в Telegram» |
 | `flash_call` | «Вам позвонят. Не отвечайте: код — последние 4 цифры номера» |
+| `tg_user`, `tg_gateway` | **not used by GM+** — never offered to it once §7 is done; if one ever arrives in a response, show «Код отправлен» and report it as a gateway misconfiguration |
 | anything else | «Код отправлен» |
-
-The same code may arrive twice (Telegram late, then SMS). Both are the same code; do not
-warn the user about it.
 
 ## 5. Invariants — do not break
 
-1. GM+ never generates, sends or stores a login code itself once this is live.
+1. For a verification opened here, GM+ never generates, sends or stores the code itself —
+   the gateway does. (GM+'s own Telegram and Max rungs generate their own codes and never
+   open a verification here.)
 2. `POST /sms/send` stays for every non-code message.
 3. Fallback to the old `/sms/send` code path **only** on transport failure or HTTP 5xx from
    `POST /verifications` — never on a 422. A 422 is an answer, and the old path would not
    reach МегаФон subscribers anyway.
-4. No route names other than `tg_user` are hard-coded for selection.
-5. Unknown response fields and unknown `route` values do not raise.
+4. Only `sms_out` and `flash_call` are ever sent as a selection; no Telegram route is.
+5. `POST /verifications` is called only after GM+'s own rungs have been exhausted, and only
+   for a login code — never for a payment link.
+6. Unknown response fields and unknown `route` values do not raise.
 
 ## 6. Acceptance (GM+ side)
 
 Unit tests with the gateway mocked (httpx/respx or equivalent), one per line:
 
-1. `tg_user` offered → selected; hint for the response's `route` shown.
-2. `tg_user` offered, response `route = sms_out` → SMS hint, not the Telegram one.
-3. `tg_user` absent → `routes[0]` selected.
+1. `sms_out` and `flash_call` offered → `sms_out` (first in the gateway's order) selected.
+2. `tg_user` / `tg_gateway` offered first → skipped, the first `sms_out`/`flash_call` selected.
+3. Only Telegram routes offered → handled as `no_route_available`, nothing selected.
 4. select → `status: failed` → "not delivered" + retry creates a new verification.
 5. each 422 key in §2.1 and §2.2 → the action in its table.
 6. `/check` → each `outcome` → the action in its table.
@@ -161,17 +184,22 @@ Unit tests with the gateway mocked (httpx/respx or equivalent), one per line:
 8. resend → a new `POST /verifications`, never a second select on the old id.
 9. no code value appears in logs or storage.
 
-Live check (owner only, never on customers' numbers): one login on `+79851600019`,
-expected Telegram message from the GM+ service account, text starting
-«Это Сервисный Аккаунт GM+.», then a successful `/check`.
+Live check (owner only, never on customers' numbers): one login on `+79851600019` that
+reaches the gateway, expected an SMS (and, separately, a flash call), then a successful
+`/check`. A flash call is not charged to a customer; it is the gateway's own spend.
 
 ## 7. Preconditions on the gateway side (owner, not GM+)
 
-- `verification_templates` has an entry for `gmp_app` (otherwise `no_template`).
-- `messenger_brands` / `messenger_limits` map `gmp_app` to the service account.
-- `verification_route_order` contains `tg_user`; session signed in on the host.
-- sms-gate commit `733d24d` or later is deployed (a selected `tg_user` falls back down the
-  operator's rule).
-
-Until all four hold, `tg_user` is simply not in `routes` and the flow above still works via
-`routes[0]`.
+- `verification_templates` has an entry for `gmp_app` that applies to `sms_out`
+  (otherwise `no_template` when nothing else can carry a code).
+- Setting `verification_denied_routes` is `{"gmp_app": ["tg_user", "tg_gateway"]}` (admin
+  → Settings → Verification). **This is the switch for §0.** Blank — the shipped state —
+  keeps the revision-1 behaviour: `tg_user` is offered if its session is signed in on the
+  host. GM+ built to this revision works either way (§2.2).
+- Moving the Telegram session of the service account from the gateway to GM+ is **one
+  action together with setting the denial above**: one session in two places makes Telegram
+  drop both (`AUTH_KEY_DUPLICATED`). Do both, or neither.
+- `flash_call` carries only with a funded uCaller account (`ucaller_key`,
+  `ucaller_service_id`) and `may_spend` enabled for `gmp_app`; without either, only
+  `sms_out` is offered, and the flow above still works.
+- sms-gate commit `733d24d` or later is deployed.

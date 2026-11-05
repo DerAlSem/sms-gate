@@ -16,7 +16,7 @@ from app.db import queries
 from app.lookup.operator import record_operator, resolve_within_bound
 from app.modem.manager import ModemManager
 from app.settings_store import store
-from app.verification import placement, routes as routes_vocab, template, ucaller
+from app.verification import app_routes, placement, routes as routes_vocab, template, ucaller
 from app.verification.probes import build_probes
 from app.verification.tg_callback import PATH as TG_CALLBACK_PATH, handle_callback
 from app.verification.routes import CALL_IN, SMS_IN, Registry, unavailable
@@ -88,13 +88,16 @@ def _registry(request: Request, app_id: str) -> Registry:
     dictionary; what costs is the probing, and that is bounded.
     """
     modem = request.app.state.modem
+    # SG-52: rungs this application is not to be carried by are not offered, so they
+    # cannot be selected, re-proved or shown in the status door either.
+    denied = app_routes.denied_for(store.get("verification_denied_routes") or "", app_id)
     return Registry(
         probes=build_probes(modem, ims_proof=getattr(request.app.state, "ims_proof", None),
                             tg_token=store.tg_gateway_token,
                             ucaller_bearer=ucaller.configured_bearer() or "",
                             app_id=app_id),
         order=[name.strip() for name in store.verification_route_order.split(",")
-               if name.strip()],
+               if name.strip() and name.strip() not in denied],
         probe_timeout=store.verification_probe_timeout,
         max_proof_age=store.verification_proof_max_age_seconds,
         gateway_number=store.gateway_msisdn,

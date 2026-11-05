@@ -43,8 +43,8 @@ import logging
 from app.db import queries
 from app.settings_store import store
 from app.verification import (
-    flash_carrier, gates, ladder, rule, sms_carrier, tg_callback, tg_carrier,
-    tg_user_carrier, ucaller,
+    app_routes, flash_carrier, gates, ladder, rule, sms_carrier, tg_callback,
+    tg_carrier, tg_user_carrier, ucaller,
 )
 from app.verification.routes import FLASH_CALL, SMS_OUT, TG_GATEWAY, TG_USER
 
@@ -193,6 +193,11 @@ async def place(
     # so computing the ladder twice would let the two answers drift apart.
     try:
         rungs = ladder_from(route, operator)
+        # SG-52: the rule may carry on past the selected rung to one this application is
+        # denied (`sms_out` then `tg_gateway`). The selected rung itself is never dropped:
+        # the door refused to offer a denied one, so it cannot be selected.
+        denied = app_routes.denied_for(store.get("verification_denied_routes") or "", app_id)
+        rungs = [r for r in rungs if r == route or r not in denied]
     except rule.UnreadableRule as exc:
         # Refused, never read as an empty rule — the reading the other two readers of this
         # rule refuse in the same words (`app/modem/manager.py`, `app/verification/
