@@ -1,7 +1,7 @@
 ---
 id: SG-52
 title: 'Контракт входа GM+: только sms_out и flash_call, Telegram закрыт приложению'
-status: In Progress
+status: Done
 assignee:
   - '@task/gmp-login-contract'
 created_date: '2026-11-05T12:37:00Z'
