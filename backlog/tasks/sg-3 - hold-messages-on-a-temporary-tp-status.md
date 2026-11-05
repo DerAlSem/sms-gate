@@ -1,9 +1,11 @@
 ---
 id: SG-3
 title: hold-messages-on-a-temporary-tp-status
-status: To Do
+status: Backlog
 assignee: []
-created_date: '2026-09-25 11:58'
+created_date: 2026-09-25 11:58
+updated_date: '2026-11-05T18:52:00Z'
+due_date: '2026-12-05'
 labels:
   - migrated
 dependencies: []
@@ -154,4 +156,6 @@ its priority.
 - [ ] 3.6 Split the label, not just the branch: `_tp_status_class` returns "temporary" for both `0x20–0x3F` and `0x60–0x7F`, and that single word is what misled this change's own first draft. Give the two ranges distinguishable names, and check every caller and every operator-facing string that consumes them
 - [ ] 3.7 Carry the decision from 2.1 into the `delivery-dispatch` contract if it changes what the application hears
 - [x] 3.8 `docs/modem.md`'s status table — corrected 07.09.2026 ahead of implementation, because it was actively wrong rather than merely stale: it called `96` a permanent "incompatible destination" (it is `0x60`, temporary-abandoned congestion; `incompatible destination` is `65`) and omitted `99` entirely. Coding from that table would have counted network congestion against the recipient's blacklist
+
+05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
 <!-- SECTION:NOTES:END -->

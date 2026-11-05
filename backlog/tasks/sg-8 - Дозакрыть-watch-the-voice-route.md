@@ -1,9 +1,11 @@
 ---
 id: SG-8
 title: 'Дозакрыть: watch-the-voice-route'
-status: To Do
+status: Backlog
 assignee: []
-created_date: '2026-09-25 11:59'
+created_date: 2026-09-25 11:59
+updated_date: '2026-11-05T18:52:00Z'
+due_date: '2026-12-05'
 labels:
   - migrated
 dependencies: []
@@ -438,4 +440,6 @@ the gateway asks for it.
   владельцу `sudo`-блок для задач 1.2–1.4 не отработан**, хендофф
   `.claude/handoff/backup-uplink-wireguard.md`;
 - `.claude/handoff/modem-ims-watch.md` — родитель этого хендоффа, вытеснен им.
+
+05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
 <!-- SECTION:NOTES:END -->

@@ -1,9 +1,11 @@
 ---
 id: SG-1
 title: attribute-late-delivery-reports
-status: To Do
+status: Backlog
 assignee: []
-created_date: '2026-09-25 11:58'
+created_date: 2026-09-25 11:58
+updated_date: '2026-11-05T18:52:00Z'
+due_date: '2026-12-05'
 labels:
   - migrated
 dependencies: []
@@ -486,4 +488,6 @@ Phase 5 is the only one that can refuse a delivery, and it arrives switched off.
            installs. Archiving in the other order would drop one rewrite silently. -->
 
 - [x] 9.4 `AGENTS.md` says the database is `data/sms-gate.db`; on the host it is `data/sms.db`. One of them is wrong and it is the one an operator would follow
+
+05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
 <!-- SECTION:NOTES:END -->
