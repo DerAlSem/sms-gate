@@ -22,7 +22,7 @@ import time
 import serial
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyUSB2"
-CEILING = 900.0           # whole run
+CEILING = 1500.0          # whole run
 VOLTE_WAIT = 600.0        # after registering, how long to watch for volte_cap=1
 READ = ['AT+QCFG="ims"', 'AT+QIMSCFG="ims_enable"', 'AT+CLCC', "AT+CEREG?", "AT+COPS?", "AT+QNWINFO", "AT+CSQ",
         'AT+QMBNCFG="list"', 'AT+QMBNCFG="autosel"']
@@ -68,8 +68,16 @@ def reopen(deadline):
             cand.write(b"AT\r")
             time.sleep(0.4)
             if b"OK" in cand.read(200):
-                s = cand
-                return
+                # The module re-enumerates USB more than once while it boots. A port
+                # that answered AT in the first, brief enumeration is dead a moment
+                # later and, left open, keeps its tty index: the real ports then
+                # come up renumbered. Hold the candidate only if it stays up.
+                time.sleep(8)
+                cand.write(b"AT\r")
+                time.sleep(0.4)
+                if b"OK" in cand.read(200):
+                    s = cand
+                    return
             cand.close()
         except (serial.SerialException, OSError, termios.error):
             pass
