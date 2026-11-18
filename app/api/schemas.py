@@ -164,3 +164,23 @@ class VerificationCheckResponse(BaseModel):
     # no is not an answer — the caller is a barrier with a person standing at it, and
     # "expired" and "wrong" mean different things to them.
     outcome: str
+
+
+class NumberOperatorResponse(BaseModel):
+    """What the gateway already knows about who carries a number.
+
+    `known=false` is one answer for every way of not knowing — no row, a row naming nobody,
+    a number outside +7, the lookup switched off — because the consumer's reaction is the
+    same: say nothing about the operator and let the send go by the rule's own entry.
+    """
+
+    phone: str
+    known: bool
+    operator: str | None
+    region: str | None
+    checked_at: datetime | None
+    # Whether the gateway's routing rule has plain text going out as an SMS for this
+    # operator. Derived from the rule in force, never from an operator name, so a change
+    # of the rule changes this answer with no change of code. None when it cannot be said:
+    # operator unknown, or the stored rule unreadable.
+    sms_text: bool | None

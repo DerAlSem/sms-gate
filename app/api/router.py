@@ -7,13 +7,15 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.api.dependencies import get_app_id
 from app.api.schemas import (
-    RouteOffer, RouteSelectRequest, RouteSelectResponse, SmsSendRequest,
+    NumberOperatorResponse, RouteOffer, RouteSelectRequest, RouteSelectResponse, SmsSendRequest,
     SmsSendResponse, SmsStatusResponse, VerificationCheckRequest,
     VerificationCheckResponse, VerificationCreateRequest, VerificationCreateResponse,
     VerificationStatusResponse,
 )
 from app.db import queries
 from app.lookup.operator import record_operator, resolve_within_bound
+from app.phone import validate_and_normalize
+from app.verification import rule as routing_rule
 from app.modem.manager import ModemManager
 from app.settings_store import store
 from app.verification import app_routes, placement, routes as routes_vocab, template, ucaller
@@ -67,6 +69,42 @@ async def send_sms(
     message_id = await queries.create_message(app_id, body.phone, body.text)
     await modem.enqueue(message_id, body.phone, body.text, app_id)
     return SmsSendResponse(id=message_id, status="pending")
+
+
+@router.get("/numbers/{phone}/operator", response_model=NumberOperatorResponse)
+async def get_number_operator(
+    phone: str,
+    app_id: str = Depends(get_app_id),
+) -> NumberOperatorResponse:
+    """Who carries this number, from the cache; never waits for the resolver.
+
+    Read, not resolved: the asker is a person at a screen and the resolver is a third
+    party's HTTP call — the same reasoning that keeps `/sms/send` from waiting. A number
+    with no answer yet starts the lookup behind this reply, so asking again a few seconds
+    later gets one. Read-only with respect to routing: `routing_rule.route_for` is only
+    consulted, never changed.
+    """
+    try:
+        e164 = validate_and_normalize(phone, store.phone_region, restrict_region=False)
+    except ValueError:
+        raise HTTPException(status_code=422, detail={"error": "invalid_phone", "phone": phone})
+
+    row = await queries.get_number_operator(e164) if e164.startswith("+7") else None
+    operator = ((row["operator"] or "").strip() or None) if row is not None else None
+    if operator is None:
+        if e164.startswith("+7"):
+            _spawn_lookup(e164)
+        return NumberOperatorResponse(
+            phone=e164, known=False, operator=None, region=None,
+            checked_at=row["checked_at"] if row is not None else None, sms_text=None)
+
+    try:
+        sms_text: bool | None = routes_vocab.SMS_OUT in routing_rule.route_for(operator)
+    except routing_rule.UnreadableRule:
+        sms_text = None
+    return NumberOperatorResponse(
+        phone=e164, known=True, operator=operator, region=row["region"],
+        checked_at=row["checked_at"], sms_text=sms_text)
 
 
 @router.get("/sms/{message_id}", response_model=SmsStatusResponse)
