@@ -3,7 +3,7 @@ id: doc-17
 title: phone-verification
 type: specification
 created_date: '2026-11-28T10:50:28Z'
-updated_date: '2026-11-28T10:50:28Z'
+updated_date: '2026-11-28T12:06:54Z'
 ---
 # phone-verification Specification
 
@@ -14,7 +14,9 @@ The verification door: `POST /verifications`, `POST /verifications/{id}/route`,
 the gateway promises about the code, the vendors' outcomes and the cost. Single rungs are
 described in `verification-flash-call` and `verification-tg-user`, retention in
 `verification-retention`, the way out per operator in `outbound-routing`. The inbound rungs of
-`verify-by-inbound-contact` are not described here: that claim is not finished (SG-7).
+`verify-by-inbound-contact` are not described here: that claim is not finished (SG-7). The one
+exception is the sweep that ends an open verification whose route died, which is live and is
+described below.
 Merged from the `route-sends-by-operator` claim (SG-6) on 2026-11-28.
 
 ## Requirements
@@ -1036,6 +1038,69 @@ standing requirement.
 #### Scenario: Nobody ever comes back with a code
 - **WHEN** a verification passes its deadline with no check attempted
 - **THEN** the sweep expires it and the application is notified once
+
+### Requirement: A verification whose route stops working ends with a named reason, and a call that arrived during an outage is gone
+
+An open verification **on a rung the subscriber is the one to act on** — `call_in` and
+`sms_in` — whose selected route has lost the precondition it was offered on SHALL be
+**terminated with that reason and the application notified**, rather than left to reach its
+deadline and be reported as expired.
+
+The norm on preconditions stands at the offer; the proof decays afterwards. The two are not
+the same moment and the gap is not small: a verification's default lifetime is five minutes,
+while one recovery of this modem is bounded at three hundred seconds of gate-closed time plus a
+thirty-second settle, and the hard rung of the escalation exits the process outright. A
+recovery can therefore consume a verification's whole window. "Expired" told to a person who
+did call, on time, from the right number, is the gateway reporting the one thing that did not
+happen.
+
+🔴 **On a rung this gateway places, the precondition SHALL NOT be re-proved once the rung has
+been selected.** The owner's decision of 23.09.2026. On the two rungs above the event is still
+ahead — the person has yet to dial or to text — so the precondition has to hold for the whole
+window or what they are about to do will confirm nothing. On `tg_gateway`, `flash_call`,
+`sms_out` and `tg_user` the selection **is** the placement: the ladder is walked inside it, the
+rung is contacted and, where it costs money, billed, and by the time any sweep could look the
+person may already have heard the call or read the code. Asking again whether that rung *could*
+be placed answers a question nothing is waiting on, and answering "no" destroys a verification
+that is already paid for — so withdrawing a credential mid-window SHALL NOT be read as the
+route having failed. The boundary between the two kinds SHALL be the one the gateway already
+keeps for deciding what it places (`placement.PLACED_HERE`) rather than a second list
+maintained beside it: two lists of rung names drift apart silently, and this one drifts into
+money.
+
+🔴 **A call that arrives while the modem is out of service is lost, and the gateway SHALL NOT
+behave as though it could be recovered.** Inbound SMS has a buffer: messages accumulate in
+modem memory while the link is down and are reconciled by a scan when it returns. A call has
+none — it exists nowhere in the modem, nowhere in the log, and the caller hears the carrier's
+voicemail. The asymmetry is a property of the bearer and cannot be engineered away here; what
+this requirement forbids is concealing it.
+
+The reason the sweep writes names the route and the precondition it lost
+(`the call_in route lost the precondition it was offered on`). It does **not** name an outage
+as such: a reason naming the outage was claimed by `verify-by-inbound-contact` and is not
+built (SG-7).
+
+Every writer of a verification's terminal state SHALL notify, on this path as on expiry.
+
+[normative · `scan_inbox` in app/modem/manager.py; `_RECOVERY_TIMEOUT`, `_RECOVERY_SETTLE` and the `os._exit(1)` escalation there — read 28.11.2026]
+
+[normative · the narrowing: `_end_verifications_whose_route_died` filters by `placement.places_here`; `PLACED_HERE` in app/verification/placement.py; guarded by tests/test_the_sweep_narrowing_is_not_orphaned.py and tests/test_verification_outcome_reaches_the_app.py — read 28.11.2026]
+
+#### Scenario: The route dies under an open verification the subscriber has yet to act on
+- **WHEN** an open `call_in` or `sms_in` verification's selected route loses the precondition it was offered on
+- **THEN** the verification ends with that reason and the application is notified, rather than expiring silently
+
+#### Scenario: A credential is withdrawn while a paid rung is in flight
+- **WHEN** the credential behind an already-selected `tg_gateway` or `flash_call` verification is changed or cleared
+- **THEN** that verification is left alone, because the call was placed and the code sent before the credential went away
+
+#### Scenario: The boundary is the one the gateway already keeps
+- **WHEN** a rung moves into or out of the set of rungs this gateway places
+- **THEN** what the sweep re-proves moves with it, because the sweep reads that set rather than a list of its own
+
+#### Scenario: Inbound SMS is still reconciled
+- **WHEN** the link returns after an outage during which messages arrived
+- **THEN** they are reconciled as they are today, and the difference from the call rung is not papered over
 
 ### Requirement: The text of an SMS-carried verification comes from the application's own template, and there is no default
 

@@ -4,7 +4,7 @@ title: verify-by-inbound-contact
 status: Backlog
 assignee: []
 created_date: '2026-09-25T11:59:00Z'
-updated_date: '2026-11-28T10:41:54Z'
+updated_date: '2026-11-28T12:07:51Z'
 due_date: '2026-12-05'
 labels:
   - migrated
@@ -329,6 +329,13 @@ divergence with an external party are removed; there is no external party yet. T
 plan is to migrate their own projects onto this gradually, which is why every existing route
 stays live rather than being retired on cutover.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Дельта влита в doc-17 построчно, а не заменой требований: уцелели запрет tg_gateway генерировать код и исключение flash_call
+- [ ] #2 После вливания в doc-17 уцелели общий лимит лестницы на выборе рунга, сценарии про минимальный баланс и номер шлюза отдельным полем ответа (22.09)
+- [ ] #3 Причина завершения call_in-проверки при сбое модема называет сбой, а не только потерянное предусловие, — либо владелец снял это требование
+<!-- AC:END -->
 
 ## Implementation Notes
 
@@ -1133,4 +1140,6 @@ https://claude.ai/code/artifact/8db0c383-4029-4220-8be9-653fa8e23c26
 05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
 
 28.11, из архивируемой SG-26 (дубль этой задачи): код ветки worktree-verify-by-inbound-contact (f22283e..6f7577f) лежит в master, ворктри нет. Ступень call_in на проде работать не может: ims_proof читается в app/api/router.py и app/modem/manager.py через getattr и в app/ нигде не присваивается, задают его только тесты. Голос отложен владельцем 05.11 (SG-27). Полный хендофф — в SG-26.
+
+28.11 (SG-15, SG-23, решение владельца): openspec выведен из обращения, check-base.sh не созреет никогда — порядок архивации заменён критериями выше. Требование «A verification whose route stops working…» вынесено из дельты в doc-17 (суженная редакция). Сценарий «The person called during a recovery» и фраза о причине, называющей сбой, в доку не вошли: код пишет только «the <route> route lost the precondition it was offered on».
 <!-- SECTION:NOTES:END -->

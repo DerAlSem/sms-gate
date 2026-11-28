@@ -1,24 +1,14 @@
-"""The narrowing of the open-verification sweep lives in a *neighbour's* delta, and this
-guards it against being lost there.
+"""The narrowing of the open-verification sweep, guarded where it is written.
 
-Задача 7.2. The code shipped with `route-sends-by-operator`; the requirement it narrows —
-"A verification whose route stops working ends with a named reason" — is an ADDED
-requirement of the sibling change `verify-by-inbound-contact`, which is where it was
-authored and the only place it exists. It is not in the live spec and will not be until
-that sibling archives.
+Owner's decision of 23.09.2026: the sweep re-proves only the rungs the subscriber acts on;
+a rung this gateway places is left alone once selected. The requirement saying so is "A
+verification whose route stops working ends with a named reason", described in
+`backlog/docs/capabilities` since 28.11.2026 (SG-23). Before that it lived only in the delta
+of the unfinished `verify-by-inbound-contact` claim, while production already behaved by it.
 
-That is a gap with a silent failure mode, and `openspec validate` is blind to all of it: it
-does not read the prose of a requirement, does not notice a renamed heading, and says
-nothing about a `MODIFIED` block for a requirement the live spec does not have. So a rename
-or a rewrite of that requirement in the sibling — or an archiving that carries the old
-generic wording — would leave production narrower than every written norm, with nothing
-red anywhere.
-
-**This guard is written to survive the archiving rather than to fire on it.** It looks for
-the requirement in the live spec *and* in the open changes, and asserts the narrowing
-travels with it wherever it currently lives. The moment `verify-by-inbound-contact`
-archives, the same assertions apply to the live spec — which is the moment that matters,
-because that is when the live spec starts being read as the truth.
+The silent failure this catches: the heading is renamed, the narrowing is edited out, or a
+second copy appears in an open delta and is later merged over this one — and the code is left
+narrower than anything written down.
 """
 
 import re
@@ -27,7 +17,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-LIVE = ROOT / "openspec" / "specs"
+LIVE = ROOT / "backlog" / "docs" / "capabilities"
 CHANGES = ROOT / "openspec" / "changes"
 
 HEADING = ("### Requirement: A verification whose route stops working ends with a named "
@@ -44,11 +34,10 @@ NARROWING = (
 
 
 def _requirement_blocks() -> dict[Path, str]:
-    """Every copy of that requirement outside the archive, by the file holding it.
+    """Every copy of that requirement in the docs and open changes, by the file holding it.
 
     `changes/archive/` is excluded on purpose: an archived change keeps its delta for ever,
-    so counting it would make this guard pass on a stale copy after the live spec had moved
-    on.
+    so counting it would make this guard pass on a stale copy after the docs had moved on.
     """
     found = {}
     candidates = list(LIVE.rglob("*.md"))
@@ -67,16 +56,16 @@ def _requirement_blocks() -> dict[Path, str]:
 
 
 def test_the_narrowed_requirement_exists_exactly_once_and_is_findable():
-    """A rename or a removal in the sibling is what this catches — the failure that leaves
-    the code narrower than anything written down, with `openspec validate` green."""
+    """A rename or a removal is what this catches — the failure that leaves
+    the code narrower than anything written down, with nothing else red."""
     blocks = _requirement_blocks()
     assert blocks, (
-        f"no live spec and no open change carries the requirement this sweep implements.\n"
+        f"no capability doc and no open change carries the requirement this sweep implements.\n"
         f"Looked for the heading, verbatim:\n  {HEADING}\n"
         f"If it was renamed, this guard has to follow it. If it was dropped, then "
         f"`_end_verifications_whose_route_died` is implementing a norm nobody holds.")
     assert len(blocks) == 1, (
-        "two open deltas carry the same requirement; whichever archives second wins, "
+        "that requirement is written twice; whichever copy is merged last wins, "
         f"silently: {sorted(str(p.relative_to(ROOT)) for p in blocks)}")
 
 
@@ -96,8 +85,8 @@ def test_the_narrowing_travelled_with_it(phrase):
 
 
 def test_the_code_reads_the_boundary_the_requirement_names():
-    """The two halves, joined. The bite script proves the filter has teeth; this proves it
-    is the *named* boundary and not a second list that happens to agree today."""
+    """The two halves, joined. The behaviour tests prove the filter works; this proves it
+    reads the *named* boundary and not a second list that happens to agree today."""
     sweep = (ROOT / "app" / "modem" / "manager.py").read_text(encoding="utf-8")
     body = sweep[sweep.index("async def _end_verifications_whose_route_died"):]
     body = body[:body.index("\n    def _verification_registry")]
