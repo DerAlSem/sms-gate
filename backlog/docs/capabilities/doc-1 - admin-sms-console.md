@@ -2,8 +2,8 @@
 id: doc-1
 title: admin-sms-console
 type: specification
-created_date: '2026-09-25 11:58'
-updated_date: '2026-10-09 16:39'
+created_date: '2026-09-25T11:58:00Z'
+updated_date: '2026-11-28T10:46:08Z'
 ---
 # admin-sms-console Specification
 
@@ -278,9 +278,13 @@ action reachable that way.
 
 Deleting an outbound message SHALL be permitted only when **all** of the following hold:
 
-- its status is `delivered` or `failed`. **`expired` is not deletable**: an expired message
-  remains eligible for a late delivery report, which `delivery-dispatch` requires to correct
-  itself to `delivered`;
+- its status is `delivered` or `failed`. **`expired` is not deletable.** While the message's
+  most recent part is inside `delivery_report_max_age_hours` it remains eligible for a late
+  delivery report, which `delivery-dispatch` requires to correct itself. Past that window it
+  is no longer eligible, and the refusal SHALL stand on a second reason: an `expired` message
+  is one whose outcome the gateway never learned, and the record of an unanswered question is
+  not the operator's routine tidying — the eligibility rule may acquire a bound without the
+  deletion rule acquiring one;
 - no message re-sent from it is still in flight — that is, every message whose `resent_from`
   names it is itself `delivered` or `failed`. `delivery-dispatch` requires `resent_from` in
   **every** notification for the re-sent message, and that field is read at notification
@@ -292,6 +296,12 @@ Deleting an outbound message SHALL be permitted only when **all** of the followi
 Deleting an outbound message SHALL remove its per-part delivery records in the same
 transaction, and SHALL clear the `resent_from` reference of any message that named it. If
 the request is refused, nothing SHALL be removed.
+
+The delivery reports `outbound-send` records SHALL survive the deletion of the message they
+name, and SHALL NOT hold a database reference that makes deleting it fail. They are the
+account of what the network said, not part of the message; they carry the recipient's number
+and outlive the row, and they are removed by their own retention rather than by this
+operation. The claim that no soft delete exists is about the message and its parts.
 
 Deleting an inbound message SHALL remove that message.
 
@@ -307,7 +317,17 @@ only trace that survives.
 #### Scenario: An expired message cannot be deleted
 
 - **WHEN** deletion is requested for a message in `expired` state
-- **THEN** the request is refused, because a delivery report may still arrive for it
+- **THEN** the request is refused
+
+#### Scenario: An expired message past the report window still cannot be deleted
+
+- **WHEN** deletion is requested for an `expired` message whose most recent part is older than `delivery_report_max_age_hours`
+- **THEN** the request is still refused, even though no delivery report can arrive for it any more
+
+#### Scenario: Deleting a message leaves its delivery reports
+
+- **WHEN** an eligible message with recorded delivery reports is deleted
+- **THEN** the deletion succeeds and those records remain until their own retention removes them
 
 #### Scenario: A fresh message cannot be deleted
 
@@ -509,4 +529,3 @@ a one-second timestamp page deterministically.
 - **WHEN** the list is filtered by a phone fragment or bounded by a period
 - **THEN** only verifications whose number matches the fragment and whose beginning
   falls inside the window are listed, and all time lifts the bound
-

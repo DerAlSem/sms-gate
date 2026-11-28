@@ -1,16 +1,19 @@
 ---
 id: SG-1
 title: attribute-late-delivery-reports
-status: Backlog
-assignee: []
+status: Done
+assignee:
+  - '@task/close-migrated'
 created_date: '2026-09-25T11:58:00Z'
-updated_date: '2026-11-28T10:44:39Z'
+updated_date: '2026-11-28T10:46:20Z'
 due_date: '2026-12-05'
 labels:
   - migrated
 dependencies: []
-references:
-  - openspec/changes/attribute-late-delivery-reports
+documentation:
+  - backlog/docs/capabilities/doc-5 - outbound-send.md
+  - backlog/docs/capabilities/doc-3 - delivery-dispatch.md
+  - backlog/docs/capabilities/doc-1 - admin-sms-console.md
 ordinal: 1000
 ---
 
@@ -492,4 +495,16 @@ Phase 5 is the only one that can refuse a delivery, and it arrives switched off.
 05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
 
 28.11, прод (только чтение): delivery_reports — 301 attributed (все decided_by=sole), 1 superseded, 3 unparsable, unplaced нет; delivery_report_strict_attribution=false. Противоречащие кандидаты только в grade superseded (1727) и outside_window (5), среди выбранных и годных — ноль. Условие пункта 9.1 для включения strict (противоречия — настоящие ошибки привязки) не наступило: strict не включать, 9.2 без предмета.
+
+28.11, закрытие по слову владельца: требования заявки сверены с кодом на master 03f9ee6 и влиты в доки (добавлен только исход unprocessable, которого в дельте не было; номера строк из evidence-тегов убраны). 8.6 (openspec archive) отпал — openspec выведен из обращения. 9.2 (проверка после включения strict) без предмета: strict не включён.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Ждёт тебя: ничего. delivery_report_strict_attribution остаётся false — по замеру прода 28.11 среди выбранных и годных кандидатов противоречий ноль, включать не из-за чего. Не проверялось: поведение strict=true на живом шлюзе (покрыто только тестами).
+
+Сделано: выкачено 03.09 (0.18.0): часть адресуется парой (message_id, seq), каждый +CDS пишется в delivery_reports, окно отчётов 168 ч, отказ по противоречию за выключенным переключателем. 28.11 требования влиты в доки outbound-send, delivery-dispatch, admin-sms-console; каталог заявки удалён.
+
+Найдено: дефект промежуточного TP-status — SG-3.
+<!-- SECTION:FINAL_SUMMARY:END -->

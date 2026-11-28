@@ -2,8 +2,8 @@
 id: doc-3
 title: delivery-dispatch
 type: specification
-created_date: '2026-09-25 11:58'
-updated_date: '2026-09-25 11:58'
+created_date: '2026-09-25T11:58:00Z'
+updated_date: '2026-11-28T10:46:08Z'
 ---
 # delivery-dispatch Specification
 
@@ -55,6 +55,12 @@ and SHALL NOT notify `expired` first. The application is owed the conclusion, no
 reasoning that reached it — and a pair of contradicting notifications is worse than the
 wrong one alone, because a receiver that acts on the first has already acted.
 
+The correction an `expired` message can still receive has a bound. `outbound-send` stops
+treating a part as eligible for a late report once **the part's own submit time** is older
+than `delivery_report_max_age_hours`, and the gateway SHALL NOT notify a status change
+arising from a report it did not attribute. An application is promised that a correction
+inside that window reaches it, not that one always arrives.
+
 #### Scenario: A message is delivered
 - **WHEN** the delivery report for every part of message 42 (owned by app `app1`) arrives
 - **THEN** exactly one POST is made to app `app1`'s route with `"id": 42` and `"status": "delivered"` and `"error": null`
@@ -76,10 +82,18 @@ wrong one alone, because a receiver that acts on the first has already acted.
 - **THEN** one `delivered` notification is sent, and no `expired` notification is sent for it
 
 #### Scenario: A delivery report arrives after the message expired
-- **WHEN** message 42 is swept to `expired`, and a delivery report for it arrives later
+- **WHEN** message 42 is swept to `expired`, and a delivery report for it arrives later, inside `delivery_report_max_age_hours` of that part's submit time
 - **THEN** an `expired` notification is sent, followed by a `delivered` one
 - **AND** the second notification's `occurred_at` is later, so a receiver that treated
   `expired` as terminal can still correct itself
+
+#### Scenario: A negative report arrives after the message expired
+- **WHEN** message 42 is swept to `expired` and a negative report for it is attributed inside the window
+- **THEN** a `failed` notification follows the `expired` one, carrying the decoded TP-status as `error`
+
+#### Scenario: A delivery report arrives after the window has closed
+- **WHEN** a report reaches the gateway more than `delivery_report_max_age_hours` after the part's submit time, and `outbound-send` does not attribute it
+- **THEN** no second notification is sent for that message
 
 #### Scenario: The expiry sweep expires several messages at once
 - **WHEN** one sweep moves five messages to `expired`
@@ -160,4 +174,3 @@ a test SHALL enumerate those paths and fail when one of them does not.
 #### Scenario: A new status writer is added without a notification
 - **WHEN** a code path that sets `messages.status` is added with no delivery dispatch
 - **THEN** the test suite fails
-
