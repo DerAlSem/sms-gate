@@ -3,8 +3,8 @@
 Owner's decision of 23.09.2026: the sweep re-proves only the rungs the subscriber acts on;
 a rung this gateway places is left alone once selected. The requirement saying so is "A
 verification whose route stops working ends with a named reason", described in
-`backlog/docs/capabilities` since 28.11.2026 (SG-23). Before that it lived only in the delta
-of the unfinished `verify-by-inbound-contact` claim, while production already behaved by it.
+`backlog/docs/capabilities` since 28.11.2026 (SG-23). It names one rung the subscriber acts
+on, `sms_in`; the incoming-call rung beside it was removed the same day (SG-57).
 
 The silent failure this catches: the heading is renamed, the narrowing is edited out, or a
 second copy appears in an open delta and is later merged over this one — and the code is left
@@ -20,8 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LIVE = ROOT / "backlog" / "docs" / "capabilities"
 CHANGES = ROOT / "openspec" / "changes"
 
-HEADING = ("### Requirement: A verification whose route stops working ends with a named "
-           "reason, and a call that arrived during an outage is gone")
+HEADING = "### Requirement: A verification whose route stops working ends with a named reason"
 
 # What the narrowing *is*, as the smallest phrases that cannot survive the old reading.
 # Deliberately not a whole paragraph: a guard keyed on wording fails on every edit and gets
@@ -29,7 +28,7 @@ HEADING = ("### Requirement: A verification whose route stops working ends with 
 NARROWING = (
     "SHALL NOT be re-proved",          # the norm itself
     "placement.PLACED_HERE",           # the boundary, named rather than listed
-    "`call_in` and\n`sms_in`",         # who it still applies to
+    "the `sms_in`\nrung — whose selected route",  # who it applies to
 )
 
 

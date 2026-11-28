@@ -1,3 +1,4 @@
+import json
 import logging
 
 from app.db.connection import get_db
@@ -119,6 +120,74 @@ async def _rebuild_message_parts(db) -> None:
         await db.execute("PRAGMA foreign_keys = ON")
 
 
+# Rungs removed from this build by the owner's decision. A host that ran an older one holds
+# them in its settings, where they would be refused on the next save and — in the routing
+# rule — make the whole rule unreadable, which stops every send.
+_RETIRED_RUNGS = frozenset({"call_in"})
+
+
+def _without_retired(names: list) -> list:
+    return [n for n in names if str(n).strip() not in _RETIRED_RUNGS]
+
+
+def _clean_order(raw: str) -> str:
+    names = [part.strip() for part in raw.split(",") if part.strip()]
+    kept = _without_retired(names)
+    return raw if kept == names else ",".join(kept)
+
+
+def _clean_denials(raw: str) -> str:
+    data = json.loads(raw)
+    cleaned = {app: _without_retired(routes) for app, routes in data.items()}
+    return raw if cleaned == data else json.dumps(cleaned, ensure_ascii=False)
+
+
+def _clean_operator_rule(raw: str) -> str:
+    data = json.loads(raw)
+    changed = False
+    for entry in data:
+        routes = entry.get("routes")
+        if not isinstance(routes, list):
+            continue
+        kept = _without_retired(routes)
+        if kept != routes:
+            # An entry that named nothing else sent no ordinary traffic and carried no
+            # code; `refuse` says that in the rule's own word.
+            entry["routes"] = kept or ["refuse"]
+            changed = True
+    return json.dumps(data, ensure_ascii=False) if changed else raw
+
+
+async def _retire_rungs(db) -> None:
+    """Take retired rungs out of the stored settings. Idempotent.
+
+    A value that cannot be read as what its setting holds is left exactly as it is: it was
+    already broken before this build, and rewriting it would hide that.
+
+    `inbound_calls` and rows of `verifications` naming a retired rung are history and are
+    deliberately not touched.
+    """
+    for key, clean in (("verification_route_order", _clean_order),
+                       ("verification_denied_routes", _clean_denials),
+                       ("operator_routes", _clean_operator_rule)):
+        async with db.execute("SELECT value FROM settings WHERE key = ?", (key,)) as cur:
+            row = await cur.fetchone()
+        if row is None or not (row[0] or "").strip():
+            continue
+        try:
+            value = clean(row[0])
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if value != row[0]:
+            await db.execute(
+                "UPDATE settings SET value = ?, updated_at = CURRENT_TIMESTAMP "
+                "WHERE key = ?", (value, key))
+            logger.warning("Setting %s no longer names a retired rung: %r -> %r",
+                           key, row[0], value)
+    await db.execute(
+        "DELETE FROM settings WHERE key = 'verification_call_in_ttl_seconds'")
+
+
 async def run_migrations() -> None:
     db = await get_db()
 
@@ -167,6 +236,9 @@ async def run_migrations() -> None:
 
         CREATE INDEX IF NOT EXISTS idx_inbound_phone ON inbound_messages(phone);
 
+        -- Written until 28.11.2026, when the owner removed the incoming-call rung. The
+        -- table and its rows are kept as history; nothing writes or reads it now.
+        --
         -- Incoming calls, in their own right. Deliberately not `inbound_messages`: a
         -- call carries no text, and writing it there would corrupt the record that makes
         -- ordinary inbound traffic visible in the console.
@@ -617,6 +689,8 @@ async def run_migrations() -> None:
     # Runs after the base script, which is what makes the index handling above necessary,
     # and outside `executescript`, which is what makes it atomic.
     await _rebuild_message_parts(db)
+
+    await _retire_rungs(db)
 
     await db.execute(
         """

@@ -38,7 +38,7 @@ from app.db.connection import close_db, get_db, init_db
 from app.db.migrate import run_migrations
 from app.settings_store import store
 from app.verification import ladder, tg_carrier, tg_gateway
-from app.verification.routes import CALL_IN, Proof, TG_GATEWAY
+from app.verification.routes import TG_GATEWAY
 
 PHONE = "+79261234888"
 AUTH = {"Authorization": "Bearer token-app1"}
@@ -50,19 +50,12 @@ LIMIT = 5
 # --- the door, built as the other door tests build it ----------------------------------
 
 class FakeModem:
-    caller_id_held = True
     link_in_service = True
     can_transmit = True
     can_receive = True
 
     def health_snapshot(self):
         return {"modem_detected": True}
-
-
-def _holds():
-    async def proof():
-        return Proof(holds=True)
-    return proof
 
 
 @pytest.fixture
@@ -77,13 +70,17 @@ def app():
         await queries.create_app("app1", "token-app1")
         await queries.create_app("app2", "token-app2")
         await store.load()
-        await store.set_many({"gateway_msisdn": "+79990001122"})
+        # Words for both applications: the modem is the rung a stock fixture can offer.
+        await store.set_many({
+            "gateway_msisdn": "+79990001122",
+            "verification_templates": '[{"app_id":"app1","template":"code {code}"},'
+                                      '{"app_id":"app2","template":"code {code}"}]',
+        })
 
     asyncio.run(setup())
     application = FastAPI()
     application.include_router(router)
     application.state.modem = FakeModem()
-    application.state.ims_proof = _holds()
     try:
         yield application
     finally:

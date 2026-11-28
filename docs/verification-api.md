@@ -17,7 +17,7 @@ carrier, and on most routes no text exists at all.
 ```
 POST /verifications              → id + the routes that can carry it right now
 POST /verifications/{id}/route   → you pick one; the person is told what to do
-   … the person acts: types the code back, calls us, or texts us …
+   … the person acts: types the code back, or texts it to us …
 POST /verifications/{id}/check   → only when the person types the code back to you
 GET  /verifications/{id}         → the truth, at any moment
 ```
@@ -70,11 +70,6 @@ its own code — is refused rather than partly honoured.
   "status": "pending",
   "routes": [
     {
-      "route": "call_in",
-      "instruction": "Call <number> from the number being verified. The call is not answered and costs you nothing; hang-up is ours.",
-      "number": "<number>"
-    },
-    {
       "route": "sms_in",
       "instruction": "Text the code you were shown to <number> from the number being verified.",
       "number": "<number>"
@@ -100,10 +95,10 @@ rack — none of that is yours or theirs to see. See
 [The instruction is English](#the-instruction-is-english) before you build a screen on it.
 
 `number` is that same address **as data**, and it is what you should read if you write your
-own wording. It carries the number the subscriber must dial or text on the routes that ask
-them to reach us (`call_in`, `sms_in`), and is `null` on every route where the gateway is the
-one that acts — there is nothing for the person to dial on those, and a number would be an
-address to somewhere that is expecting nothing.
+own wording. It carries the number the subscriber must text on the route that asks them to
+reach us (`sms_in`), and is `null` on every route where the gateway is the one that acts —
+there is nothing for the person to do with a number on those, and one would be an address to
+somewhere that is expecting nothing.
 
 The field is **additive**: it was added 22.09.2026, it has a default, and an application
 written before it is unaffected.
@@ -191,8 +186,8 @@ anywhere yourself.
 ## POST /verifications/{id}/check
 
 Only for the routes where the person reads a code and types it back into **your**
-application. On `call_in` and `sms_in` the person acts on the network instead and you
-never call this door.
+application. On `sms_in` the person acts on the network instead and you never call this
+door.
 
 ```http
 POST /verifications/9/check
@@ -235,8 +230,8 @@ The truth, at any moment, and the source of truth for everything below.
   "id": 9,
   "phone": "<the number being verified, normalised>",
   "status": "confirmed",
-  "route": "call_in",
-  "method": "call_in",
+  "route": "sms_in",
+  "method": "sms_in",
   "reason": null,
   "routes": [],
   "attempts": 0,
@@ -269,7 +264,6 @@ are different because the proofs are not equally strong.
 
 | `method` | what happened | strength |
 |---|---|---|
-| `call_in` | a call arrived from the number being verified | the caller number is asserted by the network, and a network can be lied to |
 | `sms_in` | a message arrived from the number being verified, carrying the code | an arriving event **and** a secret the attacker would also have to hold |
 | `check` | the person typed the code back into your application | the code reached the person over whichever route carried it |
 
@@ -300,7 +294,7 @@ Authorization: Bearer <your token>
   "object": "verification",
   "verification_id": 9,
   "status": "confirmed",
-  "method": "call_in",
+  "method": "sms_in",
   "reason": null,
   "occurred_at": "2026-09-21T09:14:41Z"
 }
@@ -383,7 +377,7 @@ ignore the ones you do not know rather than rejecting the request.
 application speaks to the person in another language, you will want to compose your own
 wording per `route`.
 
-✅ **The number the subscriber must dial or text is handed to you as data**, in `number`
+✅ **The number the subscriber must text is handed to you as data**, in `number`
 beside `instruction`, since 22.09.2026. Read it from there and write your own sentence.
 
 🔴 **Do not recover the digits from `instruction` with a regular expression.** That would
@@ -397,7 +391,6 @@ fixed and flat. Every name the gateway knows:
 
 | route | who acts | carried today? |
 |---|---|---|
-| `call_in` | the subscriber calls the gateway's number; the call is not answered | **yes** — the gateway's number is configured and handed to you in `number` |
 | `sms_in` | the subscriber texts the code to the gateway's number | **yes**, offered only when nothing cheaper proved itself (the subscriber pays for one SMS) |
 | `sms_out` | the gateway texts the code to the subscriber | **only for an application with a verification template** configured by the operator — none is configured today; ask for one if you want this route |
 | `flash_call` | a vendor calls; the last four digits of the calling number are the code | **wired and configured**; the first paid call on production has not been observed yet |
@@ -406,9 +399,14 @@ fixed and flat. Every name the gateway knows:
 
 `gateway_msisdn` is the gateway's own number, a deployment setting that ships **blank**.
 Production has it configured, and it still appears nowhere in this document: read it from
-`number` in the answer. A deployment that has not been given one simply does not offer the
-two routes that need it. **We will never quote you digits here that a deployment has not
+`number` in the answer. A
+deployment that has not been given one simply does not offer the
+route that needs it. **We will never quote you digits here that a deployment has not
 been configured to hold.**
+
+`call_in`, where the subscriber called the gateway, was **removed on 28.11.2026**: it is no
+longer offered, and selecting it answers `route_not_offered`. Nothing else changes for an
+application that renders the list it is given.
 
 Which of these a particular number is offered is decided per request, by what can prove
 itself for that number at that moment — you learn it from `routes`, never from this table.

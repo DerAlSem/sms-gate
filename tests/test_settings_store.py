@@ -22,7 +22,7 @@ def test_spec_has_all_soft_keys():
         "verification_retention_days", "verification_route_order", "verification_denied_routes",
         "verification_probe_timeout", "verification_proof_max_age_seconds",
         "verification_ladder_bound",
-        "verification_call_in_ttl_seconds", "gateway_msisdn",
+        "gateway_msisdn",
         "tg_gateway_token", "tg_gateway_callback_tolerance_seconds",
         "tg_gateway_callback_base", "tg_gateway_sender_username",
         "operator_routes", "verification_templates", "operator_route_review_days",
@@ -124,20 +124,20 @@ def test_normalize_leaves_other_types_alone():
 
 
 def test_validate_rungs_accepts_the_default_and_blank():
-    validate_raw("rungs", "call_in,sms_out,flash_call,tg_gateway,sms_in")
+    validate_raw("rungs", "sms_out,flash_call,tg_gateway,sms_in")
     validate_raw("rungs", "")
     validate_raw("rungs", "  ")
-    validate_raw("rungs", "call_in, , sms_out")   # blank parts (pasted commas) are skipped
+    validate_raw("rungs", "sms_in, , sms_out")   # blank parts (pasted commas) are skipped
 
 
 def test_validate_rungs_rejects_a_name_outside_all_routes():
     with pytest.raises(ValueError):
-        validate_raw("rungs", "call_in,not_a_rung")
+        validate_raw("rungs", "sms_in,not_a_rung")
 
 
 def test_validate_rungs_rejects_a_repeated_rung():
     with pytest.raises(ValueError):
-        validate_raw("rungs", "call_in,sms_out,call_in")
+        validate_raw("rungs", "sms_in,sms_out,sms_in")
 
 
 def test_inbound_dispatch_parsed_strips_stored_whitespace():

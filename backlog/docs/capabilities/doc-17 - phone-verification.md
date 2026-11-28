@@ -3,7 +3,7 @@ id: doc-17
 title: phone-verification
 type: specification
 created_date: '2026-11-28T10:50:28Z'
-updated_date: '2026-11-28T12:06:54Z'
+updated_date: '2026-11-28T12:30:55Z'
 ---
 # phone-verification Specification
 
@@ -13,11 +13,13 @@ The verification door: `POST /verifications`, `POST /verifications/{id}/route`,
 `POST /verifications/{id}/check`, `GET /verifications/{id}` — what an application may ask, what
 the gateway promises about the code, the vendors' outcomes and the cost. Single rungs are
 described in `verification-flash-call` and `verification-tg-user`, retention in
-`verification-retention`, the way out per operator in `outbound-routing`. The inbound rungs of
-`verify-by-inbound-contact` are not described here: that claim is not finished (SG-7). The one
-exception is the sweep that ends an open verification whose route died, which is live and is
-described below.
-Merged from the `route-sends-by-operator` claim (SG-6) on 2026-11-28.
+`verification-retention`, the way out per operator in `outbound-routing`. The one rung on
+which the subscriber acts — `sms_in`, a code texted to the gateway's own number — is
+described here.
+Merged from the `route-sends-by-operator` claim (SG-6) on 2026-11-28, and what is built of the
+`verify-by-inbound-contact` claim (SG-7) on the same day. That claim's incoming-call rung
+`call_in` was removed by the owner's decision of 28.11.2026 (SG-57): the gateway takes no
+voice call, watches no IMS state and subscribes to no caller number.
 
 ## Requirements
 
@@ -33,15 +35,15 @@ with what became of the choice.
 The door is two-step on purpose: the ladder is walked only after the consumer has chosen where it starts, so that no paid route is placed that nobody picked. Which rungs an application is never offered is `verification-tg-user` ("An application may be denied rungs").
 
 The response SHALL describe what the person must do — expect a message in Telegram, or expect a
-call and read its last four digits, or expect an SMS — and SHALL NOT expose which SIM, modem or
+call and read its last four digits, or expect an SMS, or text the code to a number — and SHALL NOT expose which SIM, modem or
 vendor account is involved. The application SHALL NOT have to look up an operator or hold a
 table of which networks work.
 
 The bar on disclosure is on identity, not on address: a method that requires the person to look
 somewhere, or to address the gateway, SHALL carry what they need to do that and nothing else
 about the estate. "Open Telegram" is the address; which Gateway account paid for it is the
-identity. The reserve path `verify-by-inbound-contact` is the same case in the other direction —
-it must name the number the subscriber texts — and this capability SHALL remain the single
+identity. The `sms_in` rung is the same case in the other direction — it names the number the
+subscriber texts — and this capability SHALL remain the single
 owner of `POST /verifications`, `POST /verifications/{id}/route`,
 `POST /verifications/{id}/check` and `GET /verifications/{id}`, a method being a variant
 within it rather than a capability of its own. 
@@ -92,7 +94,7 @@ exists or not, and the promise would break with the whole suite passing.
 - **THEN** it is either normalised or refused at that moment, and never handed to an application in that shape
 
 #### Scenario: The number a rung asks the subscriber to reach is handed over as data
-- **WHEN** a verification is offered a rung on which the subscriber must call or text the gateway
+- **WHEN** a verification is offered a rung on which the subscriber must text the gateway
 - **THEN** the answer carries that number as its own field as well as inside the instruction, and carries none on the rungs where the gateway acts
 
 #### Scenario: A number on an operator routed to the call
@@ -111,6 +113,95 @@ exists or not, and the promise would break with the whole suite passing.
 - **WHEN** any verification is created
 - **THEN** the response describes what the person must do, and names no SIM, modem or vendor
 
+#### Scenario: Several routes can carry it
+- **WHEN** a verification is requested for a number that more than one route can prove it can carry
+- **THEN** the answer carries the verification's id and lists those routes in the configured order
+
+#### Scenario: No route can carry it
+- **WHEN** a verification is requested and no route can prove its precondition
+- **THEN** the request is refused in that same answer (`no_route_available`), and no verification is left open to expire
+
+### Requirement: A route is offered only while its precondition is proven
+
+A route SHALL be offered only when its precondition holds at the moment of asking. Asking
+SHALL place nothing: no vendor is contacted to send, no call is placed and no message is
+composed. A precondition that cannot be read, or whose probe has not answered within the bound,
+SHALL count as unmet. Evidence that carries the time it was obtained SHALL be refused once
+older than `verification_proof_max_age_seconds`; none of the probes below supplies one today.
+
+| rung | offered when |
+|---|---|
+| `sms_out` | the modem can transmit and the routing rule names `sms_out` for this operator |
+| `flash_call` | a uCaller credential is held |
+| `tg_gateway` | a Telegram Gateway token is held |
+| `tg_user` | the application has an account, its session and keys, and a template |
+| `sms_in` | the modem can receive (the URC port is in service) and `gateway_msisdn` is set |
+
+`sms_in` and `sms_out` hold on opposite directions on purpose: with the sending port gone and
+the receiving one alive, asking the person to text the gateway is the right offer. Vendor
+balance and reachability from the current uplink are not preconditions today.
+
+**`sms_in` SHALL NOT be offered where a rung earlier in the configured order proved itself.** It
+is the only rung on which the subscriber pays — one message at their tariff — and the weakest
+on evidence. "Cheaper" means earlier in the configured order and nothing else.
+
+#### Scenario: A precondition cannot be read
+- **WHEN** a rung's probe raises or does not answer within the bound
+- **THEN** that rung is absent from the answer and the others are offered
+
+#### Scenario: The modem receives and cannot transmit
+- **WHEN** the sending port is out of service, the URC port is in service and the gateway's number is set
+- **THEN** `sms_in` is offered if nothing earlier in the order proved itself, and `sms_out` is not
+
+#### Scenario: The gateway holds no number of its own
+- **WHEN** `gateway_msisdn` is blank
+- **THEN** `sms_in` is not offered
+
+#### Scenario: A cheaper rung proved itself
+- **WHEN** a rung earlier in the configured order proved itself for this number
+- **THEN** `sms_in` is not offered
+
+### Requirement: The order and membership of the ladder are configuration
+
+The rungs offered, and their order, SHALL be the `verification_route_order` setting. Changing it
+SHALL NOT change what any rung proves; a rung removed from it SHALL never be offered. The
+shipped order is `sms_out,flash_call,tg_gateway,sms_in`.
+
+A rung this build no longer knows SHALL NOT break a host that stored it. At startup the gateway
+takes `call_in` out of `verification_route_order`, `verification_denied_routes` and
+`operator_routes` (an entry left naming nothing becomes `refuse`) and drops its window setting.
+Stored verifications naming it and the `inbound_calls` table are history and are kept; a
+verification still open on it is ended by the sweep below.
+
+#### Scenario: A host stored the retired rung
+- **WHEN** the gateway starts over settings that name `call_in`
+- **THEN** the settings no longer name it, the routing rule is readable, the admin console saves them, and the other rungs are offered
+
+#### Scenario: A consumer selects the retired rung
+- **WHEN** `call_in` is selected on a verification
+- **THEN** the selection is refused as `route_not_offered`
+
+### Requirement: The consumer selects one route, and a failed verification is over
+
+A verification SHALL be carried by one route at a time, chosen by the consumer through
+`POST /verifications/{id}/route`; a second selection SHALL be refused. The selection SHALL
+re-prove the offer and refuse a rung that is not offered at that moment. The only movement
+between rungs is the walk inside a selection described below; after the selection has answered,
+the gateway SHALL NOT move the verification by itself.
+
+Failure is terminal (the owner's decision of 19.09.2026). A selection on an ended verification
+SHALL be refused as ended. The status of a failed verification SHALL list the rungs that can
+prove themselves at the moment it is read, without the one that failed; any other status
+carries no list.
+
+#### Scenario: A second selection
+- **WHEN** a route is selected on a verification that already holds one
+- **THEN** it is refused as `already_selected`
+
+#### Scenario: What is left after a failure
+- **WHEN** a failed verification is read and the rung it was carried by could still prove itself
+- **THEN** the listed routes do not include that rung
+
 ### Requirement: The gateway generates the code and never accepts one from the application
 
 The gateway SHALL generate the code. A request that supplies its own code SHALL be rejected
@@ -125,6 +216,12 @@ to carry it: `sendVerificationMessage` accepts a caller-supplied `code` of four 
 numeric characters, so four is within it, and the `sms_out` route composes it into text. Two
 verifications open at the same time for the same number SHALL NOT carry the same code, because
 an answer could then not be attributed to either with certainty.
+
+**The code is an attribution tag, not a second factor.** Whoever starts a verification may be
+shown the code (on `sms_in` they must be), so a person entering somebody else's number can read
+it. What the code does is bind one arriving answer to one open verification, so that an
+unrelated message from the same person confirms nothing. What binds a person to a number is the
+origin of the event, on every route without exception, and a longer code would not add that.
 
 Where a route's vendor can also generate a code of its own, the gateway SHALL NOT let it. On
 `tg_gateway` this means `code` SHALL always be supplied and `code_length` SHALL NOT be used:
@@ -584,13 +681,18 @@ expired, by a push to the route already configured for it in `delivery_dispatch`
 asking `GET /verifications/{id}`. A push SHALL be distinguishable from a message status push,
 so that a receiver cannot mistake a verification id for a message id.
 
+**A confirmation SHALL name the method that proved it** (`check` or `sms_in`), in the push and
+in the poll alike: the methods are not equally strong, and an application SHALL be able to see
+what it got and refuse it. The poll answers at once; the push leaves on the verification sweep,
+which runs once a minute.
+
 #### Scenario: The outcome is pushed
 - **WHEN** a verification is confirmed and the application has a configured route
-- **THEN** the application is notified without having asked, and the body identifies it as a verification
+- **THEN** the application is notified without having asked, and the body identifies it as a verification and names the method
 
 #### Scenario: The outcome is polled
 - **WHEN** the application asks for a verification's state after confirmation
-- **THEN** it is told the verification is confirmed, and when
+- **THEN** it is told the verification is confirmed, when, and by which method
 
 ### Requirement: What verifications cost is visible before the bill is
 
@@ -772,24 +874,83 @@ screen that helpfully prints what was originally charged restores the asterisk i
 ### Requirement: The code never appears outside the matcher
 
 A verification's code SHALL NOT appear in an API response, in an operator notification, or in
-a log line. It SHALL be readable only by the party that answers `POST /verifications/{id}/check`.
+a log line, with exactly one exception that follows the rung and not the application: **the
+selection of `sms_in` SHALL return the code to the owning application**, which has no other way
+to show it to the person who must text it back. It is handed over on selection and never on
+creation, because at creation no rung is chosen.
 
-This has to be said out loud precisely because the reserve path says the opposite: the frozen
-`verify-by-inbound-contact` returns the code to the application by design on that one rung,
-because there the
-person reads it from their own screen. Whoever implements against both contracts will carry
-that habit across, and a code returned here lets an application confirm a verification without
-the call ever reaching the person — which is the whole guarantee, gone. The gateway also has
-live paths that would carry it out: notifications relay message text to Telegram, and the
-admin console renders it.
+A code returned to an application lets that application confirm a verification without the code
+ever reaching the person, and the gateway has live paths that would carry it out: notifications
+relay message text to Telegram, and the admin console renders it. On the operator notification
+of an inbound message every code live for that number SHALL be redacted; the stored message and
+the webhook to the application carry the text as received.
+
+⚠️ **Known gap (SG-59).** `POST /verifications/{id}/check` does not look at the rung: the code
+returned on `sms_in`, presented there, confirms the verification with method `check` and no
+message from the number at all.
 
 #### Scenario: The code is not in the response
-- **WHEN** a verification is created or asked about
-- **THEN** neither answer carries the code
+- **WHEN** a verification is created or asked about, or a rung the gateway places is selected
+- **THEN** none of those answers carries the code
+
+#### Scenario: The rung where the person types the code back
+- **WHEN** the consumer selects `sms_in`
+- **THEN** the selection answer carries the code
 
 #### Scenario: The code is not in an alert or a log
-- **WHEN** a verification fails and the operator is alerted
-- **THEN** the alert and the log name the verification and the reason, and not the code
+- **WHEN** a verification fails, or a message carrying its code arrives, and the operator is told
+- **THEN** the alert and the log do not carry the code
+
+### Requirement: An inbound message confirms only by the pair of number and code
+
+An open `sms_in` verification SHALL be confirmed only by a message that **both** comes from the
+number being verified **and** carries that verification's code. Neither half alone confirms or
+consumes anything. The code is looked for as a run of exactly four digits anywhere in the text;
+a longer run is not mined for it. A multipart message is read once assembled. The number is
+matched as the modem decodes it (E.164 for an internationally addressed sender).
+
+A confirmation SHALL record the method `sms_in`. A wrong code from the right number SHALL leave
+the verification pending and consume no attempt: the guess must originate from the number being
+verified, so the only party who could spend the attempts is the person themselves, mistyping.
+
+#### Scenario: The right code from the right number
+- **WHEN** a message carrying the code arrives from the number being verified
+- **THEN** the verification is confirmed and the method recorded is `sms_in`
+
+#### Scenario: The right code from another number
+- **WHEN** a message carrying a live code arrives from a different number
+- **THEN** nothing is confirmed and nothing is consumed
+
+#### Scenario: The wrong code from the right number
+- **WHEN** a message from the number being verified carries another code
+- **THEN** the verification stays pending and no attempt is consumed
+
+#### Scenario: A message on a verification carried by another rung
+- **WHEN** a message carries the code of a verification not carried by `sms_in`
+- **THEN** it confirms nothing
+
+### Requirement: A confirmation by an arriving message is bounded as one by a check is
+
+It SHALL happen at most once and never after the deadline, decided by one conditional update
+on the rows it changed.
+
+#### Scenario: A message after expiry
+- **WHEN** a message with the right code arrives after the deadline
+- **THEN** the verification is not confirmed
+
+#### Scenario: The same message twice
+- **WHEN** the confirming message is received again
+- **THEN** nothing changes
+
+### Requirement: Traffic that confirms nothing is kept
+
+Verification SHALL NOT delete, hide or reclassify inbound messages: every one, confirming or
+not, is stored, announced and dispatched as any inbound message is. A person replying with a
+question stays visible in the console.
+
+#### Scenario: An unrelated message
+- **WHEN** a message arrives that matches no open verification
+- **THEN** it is stored and visible exactly as inbound messages are
 
 ### Requirement: A verification request passes the same gates a send passes
 
@@ -866,6 +1027,10 @@ would leave a route claimed with nothing placed.
 
 ### Requirement: Accepting a verification is bounded and does not hang on the vendor
 
+Acceptance proves preconditions and places nothing. The set of probes SHALL be bounded **as a
+whole** by `verification_probe_timeout` rather than probe by probe; a probe that has not
+answered by then is unmet, its rung is absent from the answer, and the abandonment is counted.
+
 Every call to the vendor SHALL be bounded by a configurable timeout. The selection of a route SHALL answer with the verification's id and its method within that bound; a vendor that has
 not answered SHALL leave the verification in a stated in-flight state rather than failing the
 request, and its outcome SHALL reach the application by the ordinary push or poll.
@@ -878,8 +1043,7 @@ verification in flight as above.
 
 The method SHALL NOT be answered as unknown or as pending. It is the only part of the response
 the person acts on: an application that cannot say whether to watch Telegram or the phone has
-nothing to put on the screen, and the whole reason the method travels in the creation response
-is that the person is already standing at the barrier.
+nothing to put on the screen, and the person is already standing at the barrier.
 
 That is why the abandoned check is counted rather than shrugged at. A Gateway that answers
 slowly instead of refusing turns the cheap rung off silently: every verification still
@@ -894,6 +1058,10 @@ and the call may well have been placed and charged in the meantime.
 #### Scenario: The vendor is slow
 - **WHEN** the vendor has not answered within the configured bound
 - **THEN** the request is answered with the verification's id and method, and the verification is in flight rather than failed
+
+#### Scenario: A probe is slow
+- **WHEN** a rung's probe has not answered within the probe bound
+- **THEN** the answer arrives within that one bound without the rung, naming those that proved themselves
 
 #### Scenario: A paid rung is configured with no floor
 - **WHEN** a paid rung is configured and no balance floor is set for it
@@ -1039,55 +1207,49 @@ standing requirement.
 - **WHEN** a verification passes its deadline with no check attempted
 - **THEN** the sweep expires it and the application is notified once
 
-### Requirement: A verification whose route stops working ends with a named reason, and a call that arrived during an outage is gone
+### Requirement: A verification whose route stops working ends with a named reason
 
-An open verification **on a rung the subscriber is the one to act on** — `call_in` and
-`sms_in` — whose selected route has lost the precondition it was offered on SHALL be
+An open verification **on the rung the subscriber is the one to act on** — the `sms_in`
+rung — whose selected route has lost the precondition it was offered on SHALL be
 **terminated with that reason and the application notified**, rather than left to reach its
-deadline and be reported as expired.
+deadline and be reported as expired. A verification still open on a rung this build no longer
+knows ends the same way.
 
-The norm on preconditions stands at the offer; the proof decays afterwards. The two are not
-the same moment and the gap is not small: a verification's default lifetime is five minutes,
-while one recovery of this modem is bounded at three hundred seconds of gate-closed time plus a
-thirty-second settle, and the hard rung of the escalation exits the process outright. A
-recovery can therefore consume a verification's whole window. "Expired" told to a person who
-did call, on time, from the right number, is the gateway reporting the one thing that did not
-happen.
+The norm on preconditions stands at the offer; the proof decays afterwards. The gap is not
+small: a verification's default lifetime is five minutes, while one recovery of this modem is
+bounded at three hundred seconds of gate-closed time plus a thirty-second settle, and the hard
+rung of the escalation exits the process outright. A recovery can therefore consume a
+verification's whole window, and "expired" told to a person who could not be heard is the
+gateway reporting the one thing that did not happen.
 
 🔴 **On a rung this gateway places, the precondition SHALL NOT be re-proved once the rung has
-been selected.** The owner's decision of 23.09.2026. On the two rungs above the event is still
-ahead — the person has yet to dial or to text — so the precondition has to hold for the whole
-window or what they are about to do will confirm nothing. On `tg_gateway`, `flash_call`,
-`sms_out` and `tg_user` the selection **is** the placement: the ladder is walked inside it, the
-rung is contacted and, where it costs money, billed, and by the time any sweep could look the
-person may already have heard the call or read the code. Asking again whether that rung *could*
-be placed answers a question nothing is waiting on, and answering "no" destroys a verification
-that is already paid for — so withdrawing a credential mid-window SHALL NOT be read as the
-route having failed. The boundary between the two kinds SHALL be the one the gateway already
-keeps for deciding what it places (`placement.PLACED_HERE`) rather than a second list
-maintained beside it: two lists of rung names drift apart silently, and this one drifts into
-money.
-
-🔴 **A call that arrives while the modem is out of service is lost, and the gateway SHALL NOT
-behave as though it could be recovered.** Inbound SMS has a buffer: messages accumulate in
-modem memory while the link is down and are reconciled by a scan when it returns. A call has
-none — it exists nowhere in the modem, nowhere in the log, and the caller hears the carrier's
-voicemail. The asymmetry is a property of the bearer and cannot be engineered away here; what
-this requirement forbids is concealing it.
+been selected.** The owner's decision of 23.09.2026. On `sms_in` the event is still ahead — the
+person has yet to text — so the precondition has to hold for the whole window. On
+`tg_gateway`, `flash_call`, `sms_out` and `tg_user` the selection **is** the placement: the
+ladder is walked inside it, the rung is contacted and, where it costs money, billed, and by the
+time any sweep could look the person may already have heard the call or read the code. Asking
+again whether that rung *could* be placed answers a question nothing is waiting on, and
+answering "no" destroys a verification that is already paid for — so withdrawing a credential
+mid-window SHALL NOT be read as the route having failed. The boundary between the two kinds
+SHALL be the one the gateway already keeps for deciding what it places
+(`placement.PLACED_HERE`) rather than a second list maintained beside it: two lists of rung
+names drift apart silently, and this one drifts into money.
 
 The reason the sweep writes names the route and the precondition it lost
-(`the call_in route lost the precondition it was offered on`). It does **not** name an outage
-as such: a reason naming the outage was claimed by `verify-by-inbound-contact` and is not
-built (SG-7).
+(`the sms_in route lost the precondition it was offered on`). It does not name an outage.
+
+⚠️ **Known gap (SG-58).** The sweep re-proves through the offer, which leaves `sms_in` out
+whenever an earlier rung proves itself. An open `sms_in` verification therefore also ends when
+the modem regains transmission, or a vendor credential appears, while reception never failed.
 
 Every writer of a verification's terminal state SHALL notify, on this path as on expiry.
+Messages that arrive while the link is down accumulate in modem memory and are reconciled by a
+scan when it returns.
 
-[normative · `scan_inbox` in app/modem/manager.py; `_RECOVERY_TIMEOUT`, `_RECOVERY_SETTLE` and the `os._exit(1)` escalation there — read 28.11.2026]
-
-[normative · the narrowing: `_end_verifications_whose_route_died` filters by `placement.places_here`; `PLACED_HERE` in app/verification/placement.py; guarded by tests/test_the_sweep_narrowing_is_not_orphaned.py and tests/test_verification_outcome_reaches_the_app.py — read 28.11.2026]
+[normative · `_end_verifications_whose_route_died` filters by `placement.places_here`; `PLACED_HERE` in app/verification/placement.py; guarded by tests/test_the_sweep_narrowing_is_not_orphaned.py and tests/test_verification_outcome_reaches_the_app.py — read 28.11.2026]
 
 #### Scenario: The route dies under an open verification the subscriber has yet to act on
-- **WHEN** an open `call_in` or `sms_in` verification's selected route loses the precondition it was offered on
+- **WHEN** an open `sms_in` verification's route loses the precondition it was offered on
 - **THEN** the verification ends with that reason and the application is notified, rather than expiring silently
 
 #### Scenario: A credential is withdrawn while a paid rung is in flight
@@ -1097,10 +1259,6 @@ Every writer of a verification's terminal state SHALL notify, on this path as on
 #### Scenario: The boundary is the one the gateway already keeps
 - **WHEN** a rung moves into or out of the set of rungs this gateway places
 - **THEN** what the sweep re-proves moves with it, because the sweep reads that set rather than a list of its own
-
-#### Scenario: Inbound SMS is still reconciled
-- **WHEN** the link returns after an outage during which messages arrived
-- **THEN** they are reconciled as they are today, and the difference from the call rung is not papered over
 
 ### Requirement: The text of an SMS-carried verification comes from the application's own template, and there is no default
 

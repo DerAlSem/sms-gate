@@ -108,7 +108,7 @@ SETTINGS_SPEC: list[Spec] = [
     # recorded as a decision rather than a measurement. Changing it changes nothing about
     # what a route proves.
     Spec("verification_route_order", "rungs",
-         "call_in,sms_out,flash_call,tg_gateway,sms_in", "Verification", False,
+         "sms_out,flash_call,tg_gateway,sms_in", "Verification", False,
          "Rungs offered, cheapest first (comma-separated). A rung nothing can prove is "
          "never offered, whatever its place here"),
     # SG-52, the owner's decision of 05.11.2026: rungs an application is not to be carried
@@ -143,26 +143,19 @@ SETTINGS_SPEC: list[Spec] = [
     # satisfy the norm for ever, which is precisely the failure it exists to prevent.
     Spec("verification_proof_max_age_seconds", "posint", 300, "Verification", False,
          "Refuse a route whose precondition was last proven longer ago than this (s)"),
-    # The `call_in` rung's own window, separately configurable and never longer than the
-    # ladder's. Shorter is the point: the rung's residual risk scales with the window,
-    # because an attacker can open a verification on a victim's number and, inside it,
-    # give the victim a reason to call. The number itself is open — task 1.5 — so the
-    # shipped value is the ladder's rather than an unmeasured guess.
-    Spec("verification_call_in_ttl_seconds", "posint", 300, "Verification", False,
-         "How long a call_in verification stays open (s); clamped to the ladder's"),
-    # The number a subscriber calls or texts. The gateway does not otherwise hold its own
-    # MSISDN anywhere, and both rungs this change adds have to tell the person where to
-    # reach it — blank means neither rung can be offered, which is the honest answer.
+    # The number a subscriber texts. The gateway does not otherwise hold its own MSISDN
+    # anywhere, and the `sms_in` rung has to tell the person where to reach it — blank
+    # means the rung cannot be offered, which is the honest answer.
     # 🔴 A validated type rather than a free string, and for the reason `callbackbase` is
     # one: the value goes out to applications as **data** — `RouteOffer.number` exists
     # precisely so a consumer can build a `tel:` on it without reading our English prose —
     # so a national spelling kept as it was typed puts our data entry onto their screen.
-    # The failure is mute: the subscriber dials nothing, the window closes, and the
-    # verification reports `expired`, indistinguishable from a person who never called.
+    # The failure is mute: the subscriber texts nothing, the window closes, and the
+    # verification reports `expired`, indistinguishable from a person who never texted.
     # Blank still saves, because blank is the honest state of an unconfigured estate and
-    # the rungs are then simply not offered.
+    # the rung is then simply not offered.
     Spec("gateway_msisdn", "msisdn", "", "Verification", False,
-         "The gateway's own number, as the subscriber must dial or text it "
+         "The gateway's own number, as the subscriber must text it "
          "(stored normalised; a national spelling is rewritten, a non-number refused)"),
     Spec("verification_max_attempts", "posint", 5, "Verification", False,
          "Wrong codes tolerated before a verification stops accepting any"),

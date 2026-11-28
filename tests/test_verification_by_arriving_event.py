@@ -1,11 +1,11 @@
-"""A call and a message confirm a verification, and each does it once.
+"""A message confirms a verification, and does it once.
 
-These are the two rungs this change bears, and they share a property nothing else in this
+The `sms_in` rung has a property nothing else in this
 capability has: the confirming event arrives **from the person**, on its own, through no
 door of ours. Nothing about it passes through `POST /verifications/{id}/check`, so every
-guarantee written for that door has to be restated for these — single use, the deadline,
+guarantee written for that door has to be restated here — single use, the deadline,
 and the atomic decision — or it holds for the rungs the gateway sends and lapses for the
-rungs it receives.
+one it receives.
 """
 
 import asyncio
@@ -18,7 +18,7 @@ from app.db.connection import close_db, get_db, init_db
 from app.db.migrate import run_migrations
 from app.modem.manager import ModemManager
 from app.settings_store import store
-from app.verification.routes import CALL_IN, SMS_IN
+from app.verification.routes import FLASH_CALL, SMS_IN
 
 CALLER = "+79261234888"
 CLIP = f'+CLIP: "{CALLER}",145,,,,0'
@@ -80,76 +80,55 @@ async def _status(vid):
     return row["status"], row["confirmed_by"]
 
 
-# --- 8.1 — the call ----------------------------------------------------------------------
+# --- a call is no event of ours ----------------------------------------------------------
 
-def test_a_call_from_the_number_being_verified_confirms_it(monkeypatch):
+def test_a_ringing_phone_confirms_nothing_and_is_not_recorded(monkeypatch):
+    """The owner removed the incoming-call rung on 28.11.2026. `RING` and `+CLIP` still
+    reach a module that was subscribed before the deployment; they are unhandled URCs now,
+    and the message announced behind them is still taken."""
     async def body():
-        vid = await _open(CALL_IN)
-        await _drive(_manager(monkeypatch), [b"\r\nRING\r\n", (CLIP + "\r\n").encode()])
-        return await _status(vid)
-
-    assert _run(body) == ("confirmed", CALL_IN)
-
-
-def test_the_call_that_confirmed_is_recorded_as_having_done_so(monkeypatch):
-    """"Who called us" has an answer, and so does "what did that call do"."""
-    async def body():
-        vid = await _open(CALL_IN)
-        await _drive(_manager(monkeypatch), [b"\r\nRING\r\n", (CLIP + "\r\n").encode()])
-        db = await get_db()
-        async with db.execute(
-            "SELECT outcome, verification_id FROM inbound_calls"
-        ) as cur:
-            return [tuple(r) for r in await cur.fetchall()], vid
-
-    rows, vid = _run(body)
-    assert rows == [("confirmed", vid)]
-
-
-def test_fifteen_repetitions_confirm_once_and_change_nothing_after(monkeypatch):
-    """Repetition is not an edge case here: the modem reports one call fifteen times."""
-    async def body():
-        vid = await _open(CALL_IN)
-        chunks = [b"\r\nRING\r\n", (CLIP + "\r\n").encode()] * 15
-        await _drive(_manager(monkeypatch), chunks)
+        vid = await _open(SMS_IN)
+        m = _manager(monkeypatch)
+        await _drive(m, [b"\r\nRING\r\n", (CLIP + "\r\n").encode(),
+                         b'+CMTI: "ME",3\r\n'])
         db = await get_db()
         async with db.execute("SELECT COUNT(*) FROM inbound_calls") as cur:
             calls = (await cur.fetchone())[0]
-        return await _status(vid), calls
+        return await _status(vid), calls, m._inbound_indices.qsize()
 
-    assert _run(body) == (("confirmed", CALL_IN), 1)
+    assert _run(body) == (("pending", None), 0, 1)
 
 
-def test_a_call_from_a_stranger_confirms_nothing_and_is_recorded_unattributed(monkeypatch):
+def test_a_texted_code_after_the_deadline_does_not_revive_a_verification():
     async def body():
-        vid = await _open(CALL_IN, phone=STRANGER)
-        await _drive(_manager(monkeypatch), [b"\r\nRING\r\n", (CLIP + "\r\n").encode()])
-        db = await get_db()
-        async with db.execute("SELECT outcome FROM inbound_calls") as cur:
-            outcome = (await cur.fetchone())[0]
-        return await _status(vid), outcome
+        vid = await _open(SMS_IN, ttl=-1)
+        got = await queries.confirm_by_inbound_message(
+            CALLER, code="1234", method=SMS_IN)
+        return got, await _status(vid)
 
-    assert _run(body) == (("pending", None), "unattributed")
+    assert _run(body) == (None, ("pending", None)), "an expired window must not confirm"
 
 
-def test_a_call_after_the_deadline_does_not_revive_a_verification(monkeypatch):
-    async def body():
-        vid = await _open(CALL_IN, ttl=-1)
-        await _drive(_manager(monkeypatch), [b"\r\nRING\r\n", (CLIP + "\r\n").encode()])
-        return await _status(vid)
-
-    assert _run(body) == ("pending", None), "an expired window must not confirm"
-
-
-def test_a_call_does_not_confirm_a_verification_carried_by_another_rung(monkeypatch):
-    """The rung is part of what the event confirms. A person who chose to be texted has
-    not agreed to be identified by a call they may not have made."""
+def test_a_texted_code_confirms_once():
     async def body():
         vid = await _open(SMS_IN)
-        await _drive(_manager(monkeypatch), [b"\r\nRING\r\n", (CLIP + "\r\n").encode()])
-        return await _status(vid)
+        first = await queries.confirm_by_inbound_message(
+            CALLER, code="1234", method=SMS_IN)
+        second = await queries.confirm_by_inbound_message(
+            CALLER, code="1234", method=SMS_IN)
+        return (first == vid, second), await _status(vid)
 
-    assert _run(body) == ("pending", None)
+    assert _run(body) == ((True, None), ("confirmed", SMS_IN))
+
+
+def test_a_texted_code_does_not_confirm_a_verification_carried_by_another_rung():
+    async def body():
+        vid = await _open(FLASH_CALL)
+        got = await queries.confirm_by_inbound_message(
+            CALLER, code="1234", method=SMS_IN)
+        return got, await _status(vid)
+
+    assert _run(body) == (None, ("pending", None))
 
 
 # --- 8.2 — the message -------------------------------------------------------------------

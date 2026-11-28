@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-09-26 21:41+0300\n"
+"POT-Creation-Date: 2026-11-28 15:32+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: ru\n"
@@ -16,46 +16,42 @@ msgstr ""
 "Generated-By: Babel 2.18.0\n"
 
 #: app/admin/settings_layout.py:33
-msgid "Subscriber's call to our number"
-msgstr "Звонок абонента на наш номер"
-
-#: app/admin/settings_layout.py:34
 msgid "Subscriber's SMS to our number"
 msgstr "SMS абонента на наш номер"
 
-#: app/admin/settings_layout.py:35
+#: app/admin/settings_layout.py:34
 msgid "SMS carrying the code"
 msgstr "SMS с кодом"
 
-#: app/admin/settings_layout.py:36
+#: app/admin/settings_layout.py:35
 msgid "Flash call (uCaller)"
 msgstr "Флеш-звонок (uCaller)"
 
-#: app/admin/settings_layout.py:37
+#: app/admin/settings_layout.py:36
 msgid "Telegram Gateway"
 msgstr "Telegram Gateway"
 
-#: app/admin/settings_layout.py:38 app/admin/templates/settings.html:113
+#: app/admin/settings_layout.py:37 app/admin/templates/settings.html:113
 msgid "Telegram account"
 msgstr "Аккаунт в Телеграме"
 
-#: app/admin/settings_layout.py:39
+#: app/admin/settings_layout.py:38
 msgid "MAX account"
 msgstr "Аккаунт в MAX"
 
-#: app/admin/settings_layout.py:40
+#: app/admin/settings_layout.py:39
 msgid "Application's bot"
 msgstr "Бот приложения"
 
-#: app/admin/settings_layout.py:69
+#: app/admin/settings_layout.py:68
 msgid "Modem and sending"
 msgstr "Модем и отправка"
 
-#: app/admin/settings_layout.py:70
+#: app/admin/settings_layout.py:69
 msgid "Max parts per multipart SMS"
 msgstr "Максимум частей у одной SMS"
 
-#: app/admin/settings_layout.py:71
+#: app/admin/settings_layout.py:70
 msgid ""
 "How many parts one SMS may be split into. Longer text is refused before "
 "sending, rather than sent cut short."
@@ -63,11 +59,11 @@ msgstr ""
 "На сколько частей может разбиваться одна SMS. Более длинный текст будет "
 "отклонён при отправке, а не обрезан."
 
-#: app/admin/settings_layout.py:73
+#: app/admin/settings_layout.py:72
 msgid "Retry delays for a failed send"
 msgstr "Задержки перед повтором при сбое отправки"
 
-#: app/admin/settings_layout.py:74
+#: app/admin/settings_layout.py:73
 msgid ""
 "How many seconds to wait before each retry after a transient send "
 "failure. As many delays as retries. None at all means one attempt only, "
@@ -76,19 +72,19 @@ msgstr ""
 "Сколько секунд ждать перед каждым повтором после временного сбоя. Сколько"
 " задержек — столько повторов. Нет ни одной — одна попытка, без повторов."
 
-#: app/admin/settings_layout.py:77
+#: app/admin/settings_layout.py:76
 msgid "Auto-recover the modem"
 msgstr "Автовосстановление модема"
 
-#: app/admin/settings_layout.py:78
+#: app/admin/settings_layout.py:77
 msgid "Automatically recover the modem when it loses network registration."
 msgstr "Автоматически восстанавливать модем при потере регистрации в сети."
 
-#: app/admin/settings_layout.py:79
+#: app/admin/settings_layout.py:78
 msgid "Recover on repeated send failures too"
 msgstr "Восстанавливать и при повторных сбоях отправки"
 
-#: app/admin/settings_layout.py:80
+#: app/admin/settings_layout.py:79
 msgid ""
 "Also treat repeated send failures as a reason to recover the modem. Off "
 "means only lost registration triggers recovery."
@@ -96,41 +92,41 @@ msgstr ""
 "Считать повторные сбои отправки поводом для восстановления модема. Выкл —"
 " восстановление только при потере регистрации."
 
-#: app/admin/settings_layout.py:82
+#: app/admin/settings_layout.py:81
 msgid "Default country for phone numbers"
 msgstr "Страна по умолчанию для телефонных номеров"
 
-#: app/admin/settings_layout.py:83
+#: app/admin/settings_layout.py:82
 msgid "ISO country code used to validate phone numbers, e.g. RU, US, GB."
 msgstr "Код страны ISO для проверки телефонных номеров, например RU, US, GB."
 
-#: app/admin/settings_layout.py:84
+#: app/admin/settings_layout.py:83
 msgid "Give up waiting for delivery after"
 msgstr "Перестать ждать доставку после"
 
-#: app/admin/settings_layout.py:85
+#: app/admin/settings_layout.py:84
 msgid "Seconds after which a message stuck as \"sent\" is marked \"expired\"."
 msgstr ""
 "Через сколько секунд сообщение, застрявшее в статусе «отправлено», "
 "помечается «просрочено»."
 
-#: app/admin/settings_layout.py:86
+#: app/admin/settings_layout.py:85
 msgid "Block a number after this many failures"
 msgstr "Блокировать номер после стольких сбоев"
 
-#: app/admin/settings_layout.py:87
+#: app/admin/settings_layout.py:86
 msgid "How many permanent failures in a row before a number is blocked."
 msgstr "Сколько подряд окончательных сбоев до блокировки номера."
 
-#: app/admin/settings_layout.py:89
+#: app/admin/settings_layout.py:88
 msgid "Telegram alerts"
 msgstr "Уведомления в Телеграм"
 
-#: app/admin/settings_layout.py:90
+#: app/admin/settings_layout.py:89
 msgid "Telegram bot token"
 msgstr "Токен Telegram-бота"
 
-#: app/admin/settings_layout.py:91
+#: app/admin/settings_layout.py:90
 msgid ""
 "The alerting bot's own API token. Blank disables Telegram alerting "
 "entirely."
@@ -138,19 +134,19 @@ msgstr ""
 "Собственный API-токен бота для уведомлений. Пусто — уведомления в "
 "Телеграм полностью выключены."
 
-#: app/admin/settings_layout.py:93
+#: app/admin/settings_layout.py:92
 msgid "Where alerts go — the Telegram chat"
 msgstr "Куда приходят алерты — чат Телеграма"
 
-#: app/admin/settings_layout.py:94
+#: app/admin/settings_layout.py:93
 msgid "The chat id alerts are sent to."
 msgstr "Id чата, куда отправляются алерты."
 
-#: app/admin/settings_layout.py:95
+#: app/admin/settings_layout.py:94
 msgid "Name shown in notifications"
 msgstr "Имя, показываемое в уведомлениях"
 
-#: app/admin/settings_layout.py:96
+#: app/admin/settings_layout.py:95
 msgid ""
 "Label shown in every notification, so alerts from several gateways can be"
 " told apart. Blank uses the server's hostname."
@@ -158,35 +154,35 @@ msgstr ""
 "Метка в каждом уведомлении — чтобы отличать алерты разных шлюзов. Пусто —"
 " имя хоста сервера."
 
-#: app/admin/settings_layout.py:98
+#: app/admin/settings_layout.py:97
 msgid "Notify on system errors"
 msgstr "Уведомлять о системных ошибках"
 
-#: app/admin/settings_layout.py:99
+#: app/admin/settings_layout.py:98
 msgid "Send crashes and exceptions (error-level log records) to Telegram."
 msgstr "Отправлять в Телеграм сбои и исключения (записи журнала уровня error)."
 
-#: app/admin/settings_layout.py:100
+#: app/admin/settings_layout.py:99
 msgid "Notify when a send fails"
 msgstr "Уведомлять о сбое отправки"
 
-#: app/admin/settings_layout.py:101
+#: app/admin/settings_layout.py:100
 msgid "Notify when an outbound SMS fails to send."
 msgstr "Уведомлять, когда исходящая SMS не отправилась."
 
-#: app/admin/settings_layout.py:102
+#: app/admin/settings_layout.py:101
 msgid "Notify on delivery failure"
 msgstr "Уведомлять о сбое доставки"
 
-#: app/admin/settings_layout.py:103
+#: app/admin/settings_layout.py:102
 msgid "Notify on a delivery failure, or when a number is blacklisted."
 msgstr "Уведомлять о сбое доставки или о попадании номера в чёрный список."
 
-#: app/admin/settings_layout.py:104
+#: app/admin/settings_layout.py:103
 msgid "Notify on an unmatched delivery report"
 msgstr "Уведомлять о несопоставленном отчёте о доставке"
 
-#: app/admin/settings_layout.py:105
+#: app/admin/settings_layout.py:104
 msgid ""
 "Notify when a delivery report could not be matched to any message. The "
 "report itself is recorded either way."
@@ -194,21 +190,21 @@ msgstr ""
 "Уведомлять, если отчёт о доставке не удалось сопоставить ни с одним "
 "сообщением. Сам отчёт при этом всё равно записывается."
 
-#: app/admin/settings_layout.py:107
+#: app/admin/settings_layout.py:106
 msgid "Notify on every inbound SMS"
 msgstr "Уведомлять о каждой входящей SMS"
 
-#: app/admin/settings_layout.py:108
+#: app/admin/settings_layout.py:107
 msgid "Notify on every inbound SMS received. Can be noisy on a busy gateway."
 msgstr ""
 "Уведомлять о каждой полученной входящей SMS. На загруженном шлюзе может "
 "быть много уведомлений."
 
-#: app/admin/settings_layout.py:109
+#: app/admin/settings_layout.py:108
 msgid "Notify when an inbound webhook fails"
 msgstr "Уведомлять о сбое входящего вебхука"
 
-#: app/admin/settings_layout.py:110
+#: app/admin/settings_layout.py:109
 msgid ""
 "Notify when delivering an inbound SMS to the application's webhook fails "
 "— otherwise the drop is silent."
@@ -216,21 +212,21 @@ msgstr ""
 "Уведомлять, когда доставка входящей SMS на вебхук приложения не удалась —"
 " иначе потеря останется незамеченной."
 
-#: app/admin/settings_layout.py:112
+#: app/admin/settings_layout.py:111
 msgid "Notify when a route is refused"
 msgstr "Уведомлять об отказе маршрута"
 
-#: app/admin/settings_layout.py:113
+#: app/admin/settings_layout.py:112
 msgid "Notify when a route is refused, unreadable, or cannot be attempted at all."
 msgstr ""
 "Уведомлять, когда маршрут отказал, не читается или его вообще нельзя "
 "попробовать."
 
-#: app/admin/settings_layout.py:115
+#: app/admin/settings_layout.py:114
 msgid "Allow replying to alerts to send an SMS"
 msgstr "Разрешить отвечать на алерты для отправки SMS"
 
-#: app/admin/settings_layout.py:116
+#: app/admin/settings_layout.py:115
 msgid ""
 "Reply to a notification in Telegram to send an SMS back. Takes effect "
 "after a restart."
@@ -238,26 +234,15 @@ msgstr ""
 "Ответ на уведомление в Телеграме отправляет SMS в ответ. Действует после "
 "перезапуска."
 
-#: app/admin/settings_layout.py:119
+#: app/admin/settings_layout.py:118
 msgid "Number verification"
 msgstr "Проверка номера"
 
-#: app/admin/settings_layout.py:120
+#: app/admin/settings_layout.py:119
 msgid "Order of verification rungs"
 msgstr "Порядок ступеней проверки"
 
-msgid "Rungs an application is denied"
-msgstr "Ступени, закрытые приложению"
-
-msgid ""
-"JSON: per application, the rungs it is never offered and never walked down "
-"to, e.g. {\"gmp_app\": [\"tg_user\", \"tg_gateway\"]}. Blank denies nothing."
-msgstr ""
-"JSON: для каждого приложения — ступени, которые ему не предлагают и по "
-"которым не спускаются, например {\"gmp_app\": [\"tg_user\", \"tg_gateway\"]}. "
-"Пусто — ничего не закрыто."
-
-#: app/admin/settings_layout.py:121
+#: app/admin/settings_layout.py:120
 msgid ""
 "Rungs are tried top to bottom, cheapest first. A rung nothing can prove "
 "is never offered, wherever it stands."
@@ -265,37 +250,40 @@ msgstr ""
 "Ступени пробуются сверху вниз, дешёвая первой. Ступень, которую нечем "
 "подтвердить, не предлагается, где бы она ни стояла."
 
+#: app/admin/settings_layout.py:122
+msgid "Rungs an application is denied"
+msgstr "Ступени, закрытые приложению"
+
 #: app/admin/settings_layout.py:123
+#, python-brace-format
+msgid ""
+"JSON: per application, the rungs it is never offered and never walked "
+"down to, e.g. {\"gmp_app\": [\"tg_user\", \"tg_gateway\"]}. Blank denies "
+"nothing."
+msgstr ""
+"JSON: для каждого приложения — ступени, которые ему не предлагают и по "
+"которым не спускаются, например {\"gmp_app\": [\"tg_user\", "
+"\"tg_gateway\"]}. Пусто — ничего не закрыто."
+
+#: app/admin/settings_layout.py:126
 msgid "The gateway's own phone number"
 msgstr "Собственный номер шлюза"
 
-#: app/admin/settings_layout.py:124
+#: app/admin/settings_layout.py:127
 msgid ""
-"The number a subscriber must call or text. Blank means the rungs that "
-"need it are never offered."
+"The number a subscriber must text. Blank means the rung that needs it is "
+"never offered."
 msgstr ""
-"Номер, на который абонент должен позвонить или написать. Пусто — ступени,"
-" которым он нужен, не предлагаются."
+"Номер, на который абонент должен написать. Пусто — ступень, которой он "
+"нужен, не предлагается."
 
-#: app/admin/settings_layout.py:126
+#: app/admin/settings_layout.py:129
 msgid "How long a verification stays open"
 msgstr "Сколько верификация остаётся открытой"
 
-#: app/admin/settings_layout.py:127
+#: app/admin/settings_layout.py:130
 msgid "Seconds before an open verification expires."
 msgstr "Через сколько секунд открытая верификация истекает."
-
-#: app/admin/settings_layout.py:128
-msgid "How long the call-in rung stays open"
-msgstr "Сколько открыта ступень обратного звонка"
-
-#: app/admin/settings_layout.py:129
-msgid ""
-"Seconds a call_in verification stays open; capped by how long the "
-"verification itself stays open, above."
-msgstr ""
-"Сколько секунд открыта верификация через call_in; не может быть дольше, "
-"чем время выше."
 
 #: app/admin/settings_layout.py:131
 msgid "Wrong codes allowed"
@@ -725,6 +713,19 @@ msgstr ""
 "единственному подходящему сообщению, вместо того чтобы зафиксировать "
 "противоречие и всё равно засчитать доставку."
 
+#: app/admin/templates/_pager.html:6
+msgid "‹ Back"
+msgstr "‹ Назад"
+
+#: app/admin/templates/_pager.html:8
+#, python-format
+msgid "Page %(page)s of %(pages)s"
+msgstr "Стр. %(page)s из %(pages)s"
+
+#: app/admin/templates/_pager.html:10
+msgid "Forward ›"
+msgstr "Вперёд ›"
+
 #: app/admin/templates/_period.html:7
 msgid "24 hours"
 msgstr "24 часа"
@@ -745,6 +746,66 @@ msgstr "Год"
 msgid "All time"
 msgstr "Всё время"
 
+#: app/admin/templates/_rung_cells.html:18
+#: app/admin/templates/_verifications_table.html:45
+#: app/admin/templates/app_detail.html:12
+#: app/admin/templates/app_detail.html:14 app/admin/templates/apps.html:36
+#: app/admin/templates/apps.html:43 app/admin/templates/apps.html:44
+#: app/admin/templates/settings.html:132
+msgid "yes"
+msgstr "да"
+
+#: app/admin/templates/_verifications_table.html:14
+#: app/admin/templates/stats.html:125 app/admin/templates/verifications.html:26
+msgid "Application"
+msgstr "Приложение"
+
+#: app/admin/templates/_verifications_table.html:15
+#: app/admin/templates/messages.html:54
+#: app/admin/templates/verifications.html:27
+msgid "Status"
+msgstr "Статус"
+
+#: app/admin/templates/_verifications_table.html:16
+#: app/admin/templates/verifications.html:29
+msgid "Proved by"
+msgstr "Способ подтверждения"
+
+#: app/admin/templates/_verifications_table.html:17
+#: app/admin/templates/verifications.html:59
+msgid "Rung"
+msgstr "Рунг"
+
+#: app/admin/templates/_verifications_table.html:18
+#: app/admin/templates/verifications.html:60
+msgid "Vendor outcome"
+msgstr "Исход у вендора"
+
+#: app/admin/templates/_verifications_table.html:19
+#: app/admin/templates/verifications.html:61
+msgid "Vendor reference"
+msgstr "Идентификатор у вендора"
+
+#: app/admin/templates/_verifications_table.html:20
+#: app/admin/templates/verifications.html:62
+msgid "Cost"
+msgstr "Стоимость"
+
+#: app/admin/templates/_verifications_table.html:21
+#: app/admin/templates/stats.html:98 app/admin/templates/verifications.html:63
+msgid "Refunded"
+msgstr "Возврат"
+
+#: app/admin/templates/_verifications_table.html:22
+#: app/admin/templates/verifications.html:64
+msgid "Started"
+msgstr "Начат"
+
+#: app/admin/templates/_verifications_table.html:49
+#: app/admin/templates/verifications.html:71
+msgid "No rung was attempted"
+msgstr "Ни один рунг не начат"
+
 #: app/admin/templates/app_detail.html:3
 msgid "All applications"
 msgstr "Все приложения"
@@ -758,14 +819,6 @@ msgstr "Приложения с таким id нет — это оставшие
 #: app/admin/templates/app_detail.html:12 app/admin/templates/apps.html:25
 msgid "Active"
 msgstr "Активно"
-
-#: app/admin/templates/app_detail.html:12
-#: app/admin/templates/app_detail.html:14 app/admin/templates/apps.html:36
-#: app/admin/templates/apps.html:43 app/admin/templates/apps.html:44
-#: app/admin/templates/messages.html:174 app/admin/templates/messages.html:186
-#: app/admin/templates/settings.html:132
-msgid "yes"
-msgstr "да"
 
 #: app/admin/templates/app_detail.html:12
 #: app/admin/templates/app_detail.html:14 app/admin/templates/apps.html:43
@@ -906,7 +959,7 @@ msgstr "Бренды мессенджеров"
 msgid "No brands are set up — that is done in Settings, section Vendors."
 msgstr "Бренды не заведены — это делается в Настройках, раздел «Поставщики»."
 
-#: app/admin/templates/app_detail.html:110 app/admin/templates/base.html:96
+#: app/admin/templates/app_detail.html:110 app/admin/templates/base.html:110
 #: app/admin/templates/settings.html:3
 msgid "Settings"
 msgstr "Настройки"
@@ -1025,39 +1078,35 @@ msgstr "внутреннее"
 msgid "Records of deleted applications remain"
 msgstr "Остались записи удалённых приложений"
 
-#: app/admin/templates/base.html:91
+#: app/admin/templates/base.html:101
 msgid "SMS"
 msgstr "СМС"
 
-#: app/admin/templates/base.html:95
+#: app/admin/templates/base.html:105
 msgid "Verifications"
 msgstr "Верификации"
 
-#: app/admin/templates/verifications.html:48
-msgid "Rungs of this verification"
-msgstr "Рунги этой верификации"
-
-#: app/admin/templates/base.html:92
+#: app/admin/templates/base.html:106
 msgid "Blacklist"
 msgstr "Чёрный список"
 
-#: app/admin/templates/base.html:93
+#: app/admin/templates/base.html:107
 msgid "Prefixes"
 msgstr "Префиксы"
 
-#: app/admin/templates/base.html:94
+#: app/admin/templates/base.html:108
 msgid "Statistics"
 msgstr "Статистика"
 
-#: app/admin/templates/base.html:95 app/admin/templates/settings.html:55
+#: app/admin/templates/base.html:109 app/admin/templates/settings.html:55
 msgid "Apps"
 msgstr "Приложения"
 
-#: app/admin/templates/base.html:97
+#: app/admin/templates/base.html:111
 msgid "Modem"
 msgstr "Модем"
 
-#: app/admin/templates/base.html:109
+#: app/admin/templates/base.html:123
 msgid ""
 "Modem not detected — nothing can be sent or received. Messages are being "
 "held."
@@ -1065,6 +1114,8 @@ msgstr "Модем не обнаружен — отправка и приём н
 
 #: app/admin/templates/blacklist.html:6 app/admin/templates/messages.html:27
 #: app/admin/templates/messages.html:53
+#: app/admin/templates/verifications.html:15
+#: app/admin/templates/verifications.html:25
 msgid "Phone"
 msgstr "Телефон"
 
@@ -1131,6 +1182,7 @@ msgid "— any status —"
 msgstr "— любой статус —"
 
 #: app/admin/templates/messages.html:34
+#: app/admin/templates/verifications.html:16
 msgid "Filter"
 msgstr "Фильтр"
 
@@ -1146,7 +1198,8 @@ msgstr "Исходящие"
 msgid "Inbound"
 msgstr "Входящие"
 
-#: app/admin/templates/messages.html:46 app/admin/templates/verifications.html:15
+#: app/admin/templates/messages.html:46
+#: app/admin/templates/verifications.html:17
 #, python-format
 msgid "%(count)s record"
 msgid_plural "%(count)s records"
@@ -1164,11 +1217,8 @@ msgstr "Оператор"
 msgid "Text"
 msgstr "Текст"
 
-#: app/admin/templates/messages.html:54 app/admin/templates/messages.html:147
-msgid "Status"
-msgstr "Статус"
-
 #: app/admin/templates/messages.html:55
+#: app/admin/templates/verifications.html:30
 msgid "Created"
 msgstr "Создано"
 
@@ -1195,6 +1245,7 @@ msgid "last %(shown)s of %(total)s"
 msgstr "последние %(shown)s из %(total)s"
 
 #: app/admin/templates/messages.html:99
+#: app/admin/templates/verifications.html:53
 msgid "collapse"
 msgstr "свернуть"
 
@@ -1210,82 +1261,34 @@ msgstr "Удалить сообщение? Отменить будет нель�
 msgid "No messages in this conversation"
 msgstr "В этой переписке пока пусто"
 
-#: app/admin/templates/messages.html:139
+#: app/admin/templates/messages.html:138
 msgid "Verifications for this number"
 msgstr "Верификации этого номера"
 
-#: app/admin/templates/messages.html:146 app/admin/templates/stats.html:125
-msgid "Application"
-msgstr "Приложение"
-
-#: app/admin/templates/messages.html:148
-msgid "Proved by"
-msgstr "Способ подтверждения"
-
-#: app/admin/templates/messages.html:149
-msgid "Rung"
-msgstr "Рунг"
-
 #: app/admin/templates/messages.html:150
-msgid "Vendor outcome"
-msgstr "Исход у вендора"
-
-#: app/admin/templates/messages.html:151
-msgid "Vendor reference"
-msgstr "Идентификатор у вендора"
-
-#: app/admin/templates/messages.html:152
-msgid "Cost"
-msgstr "Стоимость"
-
-#: app/admin/templates/messages.html:153 app/admin/templates/stats.html:98
-msgid "Refunded"
-msgstr "Возврат"
-
-#: app/admin/templates/messages.html:154
-msgid "Started"
-msgstr "Начат"
-
-#: app/admin/templates/messages.html:177
-msgid "No rung was attempted"
-msgstr "Ни один рунг не начат"
-
-#: app/admin/templates/messages.html:203
 msgid "Reply"
 msgstr "Ответ"
 
-#: app/admin/templates/messages.html:204
+#: app/admin/templates/messages.html:151
 msgid "Send"
 msgstr "Отправить"
 
-#: app/admin/templates/messages.html:212
+#: app/admin/templates/messages.html:159
 msgid "Remove from blacklist"
 msgstr "Убрать из чёрного списка"
 
-#: app/admin/templates/messages.html:213
+#: app/admin/templates/messages.html:160
 msgid "Add to blacklist"
 msgstr "В чёрный список"
 
-#: app/admin/templates/messages.html:219
+#: app/admin/templates/messages.html:166
 msgid "This sender is not a phone number — no reply, no blacklist."
 msgstr "Отправитель — не телефонный номер: ответить и заблокировать нельзя."
 
-#: app/admin/templates/messages.html:225
+#: app/admin/templates/messages.html:172
+#: app/admin/templates/verifications.html:79
 msgid "No records"
 msgstr "Нет записей"
-
-#: app/admin/templates/messages.html:233
-msgid "‹ Back"
-msgstr "‹ Назад"
-
-#: app/admin/templates/messages.html:235
-#, python-format
-msgid "Page %(page)s of %(pages)s"
-msgstr "Стр. %(page)s из %(pages)s"
-
-#: app/admin/templates/messages.html:237
-msgid "Forward ›"
-msgstr "Вперёд ›"
 
 #: app/admin/templates/modem.html:3
 msgid "Modem diagnostics"
@@ -1294,14 +1297,6 @@ msgstr "Диагностика модема"
 #: app/admin/templates/modem.html:4
 msgid "Refresh"
 msgstr "Обновить"
-
-#: app/admin/templates/modem.html
-msgid "the modem refused the command"
-msgstr "модем отказался выполнять команду"
-
-#: app/admin/templates/modem.html
-msgid "nothing was measured"
-msgstr "ничего не измерено"
 
 #: app/admin/templates/modem.html:8
 msgid "Parameter"
@@ -1314,6 +1309,14 @@ msgstr "Значение"
 #: app/admin/templates/modem.html:10
 msgid "Raw"
 msgstr "Raw"
+
+#: app/admin/templates/modem.html:28
+msgid "the modem refused the command"
+msgstr "модем отказался выполнять команду"
+
+#: app/admin/templates/modem.html:30
+msgid "nothing was measured"
+msgstr "ничего не измерено"
 
 #: app/admin/templates/ranges.html:4
 msgid "Fill gaps (voxlink)"
@@ -1594,7 +1597,7 @@ msgstr "Отказов по этой причине ещё не было"
 msgid "What verifications cost"
 msgstr "Во что обходятся верификации"
 
-#: app/admin/templates/stats.html:95
+#: app/admin/templates/stats.html:95 app/admin/templates/verifications.html:28
 msgid "Route"
 msgstr "Маршрут"
 
@@ -1641,6 +1644,10 @@ msgstr "Дней в силе"
 #: app/admin/templates/stats.html:168
 msgid "No entry has been seen in force yet"
 msgstr "Ни одной записи в силе ещё не было"
+
+#: app/admin/templates/verifications.html:52
+msgid "Rungs of this verification"
+msgstr "Рунги этой верификации"
 
 #~ msgid "Dialogs"
 #~ msgstr "Диалоги"
@@ -1723,4 +1730,19 @@ msgstr "Ни одной записи в силе ещё не было"
 #~ "(звонок и Телеграм всё равно работают)."
 #~ " При подсчёте длины {code} считайте "
 #~ "за 6 знаков."
+
+#~ msgid "Subscriber's call to our number"
+#~ msgstr "Звонок абонента на наш номер"
+
+#~ msgid "How long the call-in rung stays open"
+#~ msgstr "Сколько открыта ступень обратного звонка"
+
+#~ msgid ""
+#~ "Seconds a call_in verification stays "
+#~ "open; capped by how long the "
+#~ "verification itself stays open, above."
+#~ msgstr ""
+#~ "Сколько секунд открыта верификация через "
+#~ "call_in; не может быть дольше, чем "
+#~ "время выше."
 

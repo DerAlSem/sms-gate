@@ -50,8 +50,8 @@ from app.verification.routes import FLASH_CALL, SMS_OUT, TG_GATEWAY, TG_USER
 
 logger = logging.getLogger(__name__)
 
-# The rungs on which **this gateway** acts. `call_in` and `sms_in` are deliberately
-# absent: on those the subscriber is the one who acts, and there is nothing to place.
+# The rungs on which **this gateway** acts. `sms_in` is deliberately absent: on it the
+# subscriber is the one who acts, and there is nothing to place.
 #
 # 🔴 **`sms_out` was absent here until 21.09.2026, on the reading that the modem sender
 # picks its own work up and a ladder placing it would place it twice.** That reading

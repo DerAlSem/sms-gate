@@ -3,7 +3,7 @@ id: doc-16
 title: outbound-routing
 type: specification
 created_date: '2026-11-28T10:50:28Z'
-updated_date: '2026-11-28T10:50:28Z'
+updated_date: '2026-11-28T12:31:31Z'
 ---
 # outbound-routing Specification
 
@@ -49,11 +49,12 @@ subscriber's own incoming call `call` as well — two mechanisms, one word, in w
 either does everything or does not participate at all.
 
 ✅ **The owner settled it on 18.09.2026: one flat field, names disambiguated.** The values are
-`sms_out` (the gateway's SIM sends), `sms_in` (the subscriber texts the gateway), `call_in`
-(the subscriber calls the gateway's SIM), `flash_call` (the vendor dials), `tg_gateway`,
+`sms_out` (the gateway's SIM sends), `sms_in` (the subscriber texts the gateway), `flash_call` (the vendor dials), `tg_gateway`,
 `tg_user`, `max_user` and `app_bot`. **`call` is retired outright** and `modem` is retired in
 favour of `sms_out`, which states the direction the old name left to be inferred. The gateway
 SHALL hold exactly this vocabulary, and SHALL NOT carry a second one for the same choice.
+The eighth value of that day, `call_in` (the subscriber calls the gateway's SIM), was removed
+by the owner's decision of 28.11.2026 (SG-57).
 
 [partly backed · for a message the recorded route is not read back: it records what was
 decided, and "SHALL NOT be carried by a route other than the one recorded" is held by the

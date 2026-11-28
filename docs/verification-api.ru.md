@@ -31,7 +31,7 @@ Authorization: Bearer <token>
   "id": 9,
   "status": "pending",
   "routes": [
-    { "route": "call_in", "instruction": "Call <number> from…", "number": "<number>" },
+    { "route": "sms_in", "instruction": "Text the code…", "number": "<number>" },
     { "route": "tg_gateway", "instruction": "Open Telegram…", "number": null },
     { "route": "flash_call", "instruction": "Wait for a call…", "number": null }
   ]
@@ -61,10 +61,9 @@ POST /verifications/9/route
 | `tg_gateway` | получает код в Telegram, вводит у вас | «Код отправлен в Telegram» |
 | `flash_call` | ему звонят, код — последние 4 цифры входящего номера | «Вам позвонят. Не отвечайте: код — последние 4 цифры номера, с которого звонят» |
 | `sms_out` | получает код по SMS, вводит у вас | «Код отправлен по SMS» |
-| `call_in` | звонит на `number` со своего номера | «Позвоните на `number`, звонок бесплатный» |
 | `sms_in` | отправляет код из поля `code` на `number` | «Отправьте код `code` по SMS на `number`» |
 
-`instruction` приходит на английском. Номер для `call_in` и `sms_in` берите из поля `number`. Для неизвестного `route` покажите `instruction` как есть.
+`instruction` приходит на английском. Номер для `sms_in` берите из поля `number`. Для неизвестного `route` покажите `instruction` как есть.
 
 ## 4. Проверить код
 
@@ -84,11 +83,11 @@ POST /verifications/9/check
 
 ## 5. Статус
 
-`call_in` и `sms_in` подтверждаются без вашего запроса. Поэтому опрашивайте `GET /verifications/{id}` раз в секунду, пока `status` = `pending`. Ответ:
+`sms_in` подтверждается без вашего запроса. Поэтому опрашивайте `GET /verifications/{id}` раз в секунду, пока `status` = `pending`. Ответ:
 
 ```json
 {
-  "id": 9, "status": "confirmed", "route": "call_in", "method": "call_in",
+  "id": 9, "status": "confirmed", "route": "sms_in", "method": "sms_in",
   "reason": null, "routes": [], "attempts": 0,
   "created_at": "2026-09-21T09:14:05Z",
   "expires_at": "2026-09-21T09:19:05Z",
@@ -97,6 +96,8 @@ POST /verifications/9/check
 ```
 
 `status`: `pending`, `confirmed`, `failed`, `expired`.
+
+Маршрут `call_in` (человек звонит нам) убран 28.11.2026: он больше не предлагается.
 
 ## Не пришло
 
@@ -131,7 +132,7 @@ POST /verifications/9/check
 ```json
 {
   "object": "verification", "verification_id": 9, "status": "confirmed",
-  "method": "call_in", "reason": null, "occurred_at": "2026-09-21T09:14:41Z"
+  "method": "sms_in", "reason": null, "occurred_at": "2026-09-21T09:14:41Z"
 }
 ```
 

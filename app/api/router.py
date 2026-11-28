@@ -21,7 +21,7 @@ from app.settings_store import store
 from app.verification import app_routes, placement, routes as routes_vocab, template, ucaller
 from app.verification.probes import build_probes
 from app.verification.tg_callback import PATH as TG_CALLBACK_PATH, handle_callback
-from app.verification.routes import CALL_IN, SMS_IN, Registry, unavailable
+from app.verification.routes import SMS_IN, Registry, unavailable
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -130,8 +130,7 @@ def _registry(request: Request, app_id: str) -> Registry:
     # cannot be selected, re-proved or shown in the status door either.
     denied = app_routes.denied_for(store.get("verification_denied_routes") or "", app_id)
     return Registry(
-        probes=build_probes(modem, ims_proof=getattr(request.app.state, "ims_proof", None),
-                            tg_token=store.tg_gateway_token,
+        probes=build_probes(modem, tg_token=store.tg_gateway_token,
                             ucaller_bearer=ucaller.configured_bearer() or "",
                             app_id=app_id),
         order=[name.strip() for name in store.verification_route_order.split(",")
@@ -272,8 +271,8 @@ async def select_verification_route(
 
     # Asked before the probes, and in this order deliberately. A verification that
     # already holds a route is not a rung that has become unavailable — it is the same
-    # verification being selected twice, and the `call_in` rung's own one-window-per-number
-    # rule would otherwise answer that with "not offered", which is true of the number and
+    # verification being selected twice, and a rung that has since lost its precondition
+    # would otherwise answer that with "not offered", which is true of the number and
     # false of the question.
     if row["route"] is not None:
         raise HTTPException(
@@ -311,14 +310,6 @@ async def select_verification_route(
     if not placement.places_here(body.route):
         await queries.record_verification_rung(verification_id, route=body.route,
                                                outcome="selected")
-
-    if body.route == CALL_IN:
-        # This rung carries its own window, and it is the rung whose residual risk scales
-        # with it: an attacker can open a verification on a victim's number and, inside
-        # the window, give the victim a reason to call. Clamped to the ladder's, so a
-        # configuration cannot lengthen what the application was already told.
-        await queries.shorten_verification_window(
-            verification_id, ttl_seconds=store.verification_call_in_ttl_seconds)
 
     if placement.places_here(body.route):
         return await _walk_the_ladder(verification_id, app_id=app_id, row=row,

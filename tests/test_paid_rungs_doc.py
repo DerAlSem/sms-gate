@@ -24,7 +24,7 @@ DOC = Path(__file__).resolve().parents[1] / "docs" / "verification-rungs.md"
 # no default is one the document names without quoting its shipped value.
 _NAMED_SETTINGS: dict[str, object] = {
     "operator_routes": None,                    # its default is asserted separately, below
-    "verification_route_order": "call_in,sms_out,flash_call,tg_gateway,sms_in",
+    "verification_route_order": "sms_out,flash_call,tg_gateway,sms_in",
     "verification_paid_per_hour": 100,
     "verification_paid_per_day": 300,
     "tg_gateway_balance_floor": 10.0,

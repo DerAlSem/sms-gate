@@ -64,6 +64,8 @@ def test_a_denied_rung_is_dropped_from_the_walk_but_the_selected_one_stays(
                               '"routes":["sms_out","tg_gateway","flash_call"]},'
                               '{"operator":"*","routes":["sms_out"]}]'})
     asyncio.run(rule_with_telegram_after_sms())
+    asyncio.run(store.set_many({"verification_templates":
+                                '[{"app_id":"app1","template":"code {code}"}]'}))
     _deny('{"app1": ["tg_gateway"]}')
     seen = {}
 

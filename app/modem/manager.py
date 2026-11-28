@@ -16,25 +16,21 @@ from app.modem.dispatch import dispatch_inbound
 from app.modem.errors import is_retryable
 from app.modem.health import ModemHealth, COOLDOWN, HARD, OK, SOFT, STALL, TRANSPORT, WAIT
 from app.modem.attribution import ATTRIBUTED, BY_RECENCY, UNPLACED, attribute
-from app.modem import calls
-from app.modem.calls import CallWatch
 from app.verification import placement, refusals, routes, rule, ucaller
 from app.lookup.operator import cached_operator, resolve_within_bound
 from app.verification.dispatch import announce_verification_outcomes
 from app.verification.probes import build_probes
 from app.modem.parser import (
-    parse_cds, parse_cds_pdu, is_cds_pdu_header, parse_clip, parse_cmti, parse_cmgr_pdu, parse_cmgl_pdu, describe_tp_status,
+    parse_cds, parse_cds_pdu, is_cds_pdu_header, parse_cmti, parse_cmgr_pdu,
+    parse_cmgl_pdu, describe_tp_status,
     classify_at_outcome, VALUE, FAILURE,
 )
-from app.phone import validate_and_normalize
 from app.modem.pdu import decode_deliver, inbound_pdu_key
 from app.modem.pdu_encode import encode_submit
 from app.modem import assembler
-from app.modem.voice_route import VoiceRouteWatch
 from app.modem.diag import (
     decode_cpin, decode_reg, decode_csq, decode_cops,
-    decode_csca, decode_qnwinfo, decode_qcsq, decode_clip, decode_clip_test,
-    decode_servicedomain, decode_cireg, decode_qcfg_ims, summarise_for_alert,
+    decode_csca, decode_qnwinfo, decode_qcsq, decode_servicedomain, summarise_for_alert,
     ALERT_KEYS,
 )
 from app.db import queries
@@ -159,15 +155,8 @@ def _mark_hard_reset() -> None:
 _DIAG_LOCAL = 2.0
 # (key, command, decoder, timeout). The timeout is per row rather than one flat number
 # so that a row which genuinely costs more has somewhere to say so. No row needs that
-# today: `clip` was given a larger budget on the theory that it was interrogating the
-# network, and the measurement refuted it — given eight seconds it spent all eight and
-# still did not answer. It is back on the local budget, because a query that never
-# answers must not cost more than one that does, and this sweep also runs on the alert
-# path, holding the command port during an incident.
-# Asked in two places — the page's sweep and the watchdog's tick — and named once so
-# they cannot drift onto two different commands.
-_IMS_QUERY = 'AT+QCFG="ims"'
-
+# today. A query that never answers must not cost more than one that does, because this
+# sweep also runs on the alert path, holding the command port during an incident.
 _DIAG_QUERIES = [
     ("sim",        "AT+CPIN?",   decode_cpin,      _DIAG_LOCAL),
     ("eps_reg",    "AT+CEREG?",  decode_reg,       _DIAG_LOCAL),
@@ -178,33 +167,8 @@ _DIAG_QUERIES = [
     ("smsc",       "AT+CSCA?",   decode_csca,      _DIAG_LOCAL),
     ("net_info",   "AT+QNWINFO", decode_qnwinfo,   _DIAG_LOCAL),
     ("signal_lte", "AT+QCSQ",    decode_qcsq,      _DIAG_LOCAL),
-    # Calling-line identification, asked in two halves because they fail — and cost —
-    # differently. `AT+CLIP=?` asks the firmware whether it knows the command at all; it
-    # answers out of its own tables, so it stays on the local budget. `AT+CLIP?` reports
-    # `<n>,<m>`, and `m` is the NETWORK's provisioning of caller ID on this subscription
-    # — the modem has to go and ask, which is why the live modem timed out on it at two
-    # seconds while the capability query answered at once.
-    # Both are read-only, as this whole sweep is; neither changes modem state.
-    ("clip_caps",  "AT+CLIP=?",  decode_clip_test, _DIAG_LOCAL),
-    ("clip",       "AT+CLIP?",   decode_clip,      _DIAG_LOCAL),
-    # Why a modem that is registered, reports caller ID and receives SMS is still never
-    # paged for a voice call. Measured 2026-09-14: inbound SMS lands, an incoming call
-    # reaches this modem never, and the caller hears voicemail without one ring — so the
-    # two domains have parted, and these read where. `servicedomain` says which domains
-    # the module registers for at all; `CIREG` says whether VoLTE is even available as a
-    # route; `CEER` may name the last failure in the network's own words.
+    # Which domains the module registers for at all: circuit-switched, packet, both.
     ("svc_domain", 'AT+QCFG="servicedomain"', decode_servicedomain, _DIAG_LOCAL),
-    ("ims_reg",    "AT+CIREG?",  decode_cireg,     _DIAG_LOCAL),
-    # The voice route, read the way this firmware will actually answer. `AT+CIREG?` is
-    # refused by this build and `AT+QCFG="ims"` is not, which is the whole reason this
-    # row exists — and the two are kept side by side deliberately: the refused one is
-    # legible as a refusal now, and a firmware that gains the command starts being
-    # reported from its answer with no edit here.
-    #
-    # Local budget, and the vendor says so rather than us guessing: maximum response
-    # time 300 ms (LTE-A(Q) IMS Application Note V1.0 §2.3.1). It is answered out of the
-    # module's own memory, and the settings it reports are stored there too.
-    ("ims",        _IMS_QUERY,   decode_qcfg_ims,  _DIAG_LOCAL),
     ("last_error", "AT+CEER",    lambda r: {},     _DIAG_LOCAL),
 ]
 
@@ -238,19 +202,6 @@ class ModemManager:
         # invariant, and spreading them across this class is what let a stall inherit a
         # recovery performed for a different problem.
         self._health = ModemHealth(_WD_FAIL_THRESHOLD, _WD_FAIL_THRESHOLD)
-        # The voice route is watched, not recovered: nothing here has a remedy the
-        # gateway can carry out, which is why it lives beside the ladder rather than in
-        # it. Its episode state dies with the process on purpose — a route already lost
-        # at startup is an episode too, and the first reading raises it.
-        self._voice_route = VoiceRouteWatch()
-        # The registration answer the observation took, handed to the step that follows
-        # it in the same tick. Two answers from two moments are not a pair.
-        self._pending_poll: tuple[bool, bool] | None = None
-        # Which arriving `RING` or `+CLIP` belongs to which call. The modem announces one
-        # call many times — fifteen pairs in sixteen seconds, measured — and both things
-        # built on this must happen once per call, not once per line.
-        self._calls = CallWatch()
-
     # Thin views onto the health object, kept because this class reads them in several
     # places and because they are what the tests observe.
     @property
@@ -416,17 +367,6 @@ class ModemManager:
         text us is the right offer rather than the dear one.
         """
         return self._reader_link.in_service
-
-    @property
-    def caller_id_held(self) -> bool:
-        """Whether the gateway holds the caller-ID subscription on the link in service.
-
-        Its own record, not a question put to the modem — `AT+CLIP?` does not answer on
-        this device. Exposed here because the `call_in` rung's precondition asks it, and a
-        chooser reaching into the serial object for it would be reaching past the one
-        actor that owns the ports.
-        """
-        return self._sender.caller_id_subscribed
 
     def suspend_until_linked(self) -> None:
         """Close the gate before any loop starts, unless the link is already up.
@@ -997,8 +937,8 @@ class ModemManager:
                     pending_cds = None
                     await self._on_cds_pdu(header, decoded)
                     continue
-                # Any other line is handled as usual and the header keeps waiting: a
-                # RING or +CLIP can land between the two lines of one report. The wait
+                # Any other line is handled as usual and the header keeps waiting:
+                # another URC can land between the two lines of one report. The wait
                 # is bounded by the check at the top of the loop.
 
                 if is_cds_pdu_header(decoded):
@@ -1008,18 +948,6 @@ class ModemManager:
                     pending_cds = (decoded, time.monotonic())
                 elif decoded.startswith('+CDS:'):
                     await self._on_cds_line(decoded)
-                elif decoded == 'RING' or decoded.startswith('+CLIP:'):
-                    # Guarded exactly as `+CDS` is, and for the same reason: losing this
-                    # loop is silent and total, and a call now reaches the database from
-                    # it. A locked table costs the call; it must not cost the `+CMTI`
-                    # behind it, which is somebody's message.
-                    try:
-                        if decoded == 'RING':
-                            await self._on_ring()
-                        else:
-                            await self._on_clip_line(decoded)
-                    except Exception:
-                        logger.exception("Could not record an incoming call: %r", decoded)
                 elif decoded.startswith('+CMTI:'):
                     index = parse_cmti(decoded)
                     if index is not None:
@@ -1030,9 +958,7 @@ class ModemManager:
                     # reach only the `logger.debug` above, and the service never raises
                     # the level past INFO — so an event with no handler left no trace at
                     # all, and "we have no handler for this" was indistinguishable from
-                    # "it never arrived". An incoming call is exactly that class of
-                    # event: `RING` needs no subscription, the modem volunteers it, and
-                    # today it would vanish. Unhandled is not the same as uninteresting,
+                    # "it never arrived". Unhandled is not the same as uninteresting,
                     # and the port is quiet enough that saying so costs nothing.
                     logger.info("Unhandled URC: %r", decoded)
 
@@ -1051,91 +977,6 @@ class ModemManager:
             # The gate is open and the port is still gone: the watchdog has not reached
             # this observation yet. Its own tick is what acts on it.
             await asyncio.sleep(_RECOVERY_POLL)
-
-    async def _on_ring(self) -> None:
-        """A call is ringing. Written down before anything is known about who is calling.
-
-        `RING` needs no subscription — the modem volunteers it — so it is the one part of
-        an incoming call that always arrives. Recording the call here rather than waiting
-        for its number is what keeps the nameless ones, and those are the ones worth
-        keeping: a caller-ID subscription dropped without a `CFUN` cycle presents as
-        nothing but a rise in calls that carry no number.
-        """
-        call, is_new = self._calls.observe()
-        if not is_new:
-            return          # the same call, still ringing
-        call.row_id = await queries.record_inbound_call(outcome=calls.NO_NUMBER)
-
-    async def _on_clip_line(self, line: str) -> None:
-        """The caller's number, joined to the call its `RING` opened.
-
-        Only the first `+CLIP` of a call says anything new; the fourteen after it repeat
-        it. A `+CLIP` with no `RING` before it opens a call of its own, because the join
-        must not be the thing that loses the event it was meant to connect.
-
-        Nothing is said back to the modem. Ending the call is the owner's decision of
-        18.09.2026, but every step of it is still an assertion — that `ATH` ends an
-        *unanswered* incoming call on this firmware, that the command port can be taken
-        from the sender without displacing a send — and none of them has been observed.
-        Confirmation never depended on the hang-up, which is why waiting costs nothing.
-        """
-        call, _ = self._calls.observe()
-        if call.row_id is None:
-            call.row_id = await queries.record_inbound_call(outcome=calls.NO_NUMBER)
-        if call.named:
-            return          # the same number, said again
-        raw = parse_clip(line)
-        if raw is None:
-            # The caller withheld it, or the network could not supply it. With the
-            # subscription recorded as held this is an ordinary outcome and not a fault:
-            # it confirms nothing, and the call stays among those carrying no number.
-            logger.info("Incoming call with no usable caller number: %r", line)
-            return
-        phone = self._canonical_caller(raw)
-        call.named = phone is not None
-        # Offered to the open verifications before the row is written, so that what is
-        # written is what happened rather than a first guess corrected a moment later.
-        # At most one verification can take it: the `call_in` rung is forbidden from
-        # having two windows open on one number, which is what makes a call — carrying no
-        # code at all — attributable.
-        verification_id = None
-        if phone is not None:
-            verification_id = await queries.confirm_by_inbound_call(
-                phone, method=calls.CALL_IN)
-        if verification_id is not None:
-            outcome = calls.CONFIRMED
-        elif phone is not None:
-            outcome = calls.UNATTRIBUTED
-        else:
-            outcome = calls.NO_NUMBER
-        await queries.attach_inbound_call_number(
-            call.row_id,
-            phone=phone,
-            raw_number=raw,
-            outcome=outcome,
-            verification_id=verification_id,
-        )
-        logger.info("Incoming call from %s%s",
-                    phone or f"{raw!r} (not a usable number)",
-                    f" confirmed verification {verification_id}" if verification_id else "")
-
-    @staticmethod
-    def _canonical_caller(raw: str) -> str | None:
-        """The caller's number in the one form the rest of the gateway matches on.
-
-        Canonicalised before storage rather than at comparison time, per the project's
-        own convention: a national-format caller has to match a number stored in E.164,
-        and matching is not the place to discover that. What the network said is kept
-        beside it either way.
-
-        None where what arrived is not a number at all — a service caller, a short code.
-        Nothing can be attributed by it, which is the same position as a withheld number
-        and is recorded as such.
-        """
-        try:
-            return validate_and_normalize(raw, store.phone_region, restrict_region=False)
-        except ValueError:
-            return None
 
     async def _on_cds_line(self, line: str) -> None:
         """One `+CDS` from the port, from raw text to a recorded outcome.
@@ -1490,19 +1331,8 @@ class ModemManager:
             return registered, True
         return registered, False
 
-    async def _take_poll(self) -> tuple[bool, bool]:
-        """The tick's one registration answer, polled here if nobody polled it already.
-
-        The observation above the switch needs it and so does the ladder, and asking
-        twice means both paying for a second `AT+CEREG?` on the tick that fires most
-        often exactly when the port is worst, and treating two answers from two moments
-        as a pair. Polling lazily keeps `_watchdog_step` usable on its own.
-        """
-        cached, self._pending_poll = self._pending_poll, None
-        return cached if cached is not None else await self._poll()
-
     async def _watchdog_step(self) -> str:
-        registered, link_lost = await self._take_poll()
+        registered, link_lost = await self._poll()
         # A modem that answers every command and still cannot send is unhealthy too.
         # One check, one ladder — not because two would race over the port (the gate and
         # the serial lock already prevent that) but because there must be exactly one
@@ -1587,58 +1417,6 @@ class ModemManager:
         await self._recover(self._sender.hard_reset, reopen=False)
         return HARD
 
-    async def _observe_voice_route(self) -> tuple[bool, bool] | None:
-        """Read the voice route and say what changed. Never raises.
-
-        🔴 Never raising is the whole contract, and it is not politeness. This runs
-        before the ladder decides, so a read that raised would stop the ladder advancing
-        for exactly as long as the fault lasted — and the fault is when the ladder is
-        needed. Placed after the decision instead, it would swallow the returned rung and
-        with it the settle and the `os._exit(1)` that must follow a hard reset, leaving
-        the process alive across a modem reboot it had just ordered. Both re-open an
-        incident an archived change closed.
-
-        Returns the registration answer for the step that follows, or `None` if it never
-        got one — in which case the step polls for itself.
-        """
-        try:
-            registered, link_lost = await self._poll()
-        except Exception:                       # noqa: BLE001 - see docstring
-            logger.exception("Voice route observation could not poll registration")
-            return None
-        parsed = None
-        # A port that has been reported gone carries nothing. The configuration is not
-        # gated on registration, but it is gated on there being a link to ask down.
-        if not link_lost:
-            try:
-                raw = await self._sender.command(_IMS_QUERY, timeout=_DIAG_LOCAL)
-                parsed = decode_qcfg_ims(raw)
-            except Exception as e:              # noqa: BLE001 - see docstring
-                # Not measured, which is a reading in its own right: it feeds the
-                # staleness clock and stops the page showing the last value as current.
-                logger.info("Voice route not measured: %s: %s", type(e).__name__, e)
-        try:
-            for alert in self._voice_route.observe(
-                registered=registered, parsed=parsed, now=time.time()
-            ):
-                self._report_voice_route(alert)
-        except Exception:                       # noqa: BLE001 - see docstring
-            logger.exception("Voice route observation failed")
-        return registered, link_lost
-
-    def _report_voice_route(self, alert) -> None:
-        """One condition, to the journal and to whoever is awake.
-
-        `logger.warning` and not `logger.error`: an ERROR record is itself delivered to
-        Telegram by the alert handler, so an error line plus this notification would
-        wake the same person twice for one condition.
-        """
-        if alert.good:
-            logger.info("Voice route: %s", alert.text)
-        else:
-            logger.warning("Voice route: %s", alert.text)
-        notify(alert.event, alert.text, dedup_extra=alert.state)
-
     async def _alert_observations(self) -> str:
         """What the modem said, for the alert that is about to wake someone.
 
@@ -1686,14 +1464,6 @@ class ModemManager:
         logger.info("Modem watchdog started")
         while True:
             await self._wait_for_tick()
-            # 🔴 Above the switch below, deliberately. That switch exists so an operator
-            # can take over judgement about *remedies* — whether to cycle the radio,
-            # whether to reset the module. Observing and reporting is not a remedy, and
-            # an operator silencing the watchdog to investigate a flapping registration
-            # must not thereby opt out of ever learning the voice route is gone. The live
-            # `modem-link` spec refuses the same coupling for the link, and an archived
-            # task records this trap being found and fixed here once already.
-            self._pending_poll = await self._observe_voice_route()
             if not store.modem_watchdog_enabled:
                 # Recovery is the operator's job now, so stop accumulating a suspicion
                 # nothing will act on.
@@ -1738,24 +1508,11 @@ class ModemManager:
         snapshot = self._health.snapshot(held=len(self._held), stalled=self._stalled)
         snapshot.update(self._sender.link_snapshot())
         snapshot["urc_link"] = "open" if self._reader_link.usable else "lost"
-        # Whether the gateway holds the caller-ID subscription on the link now in service
-        # — its own record, since the modem will not answer the question. It is here
-        # because it is the difference between two pages that look identical: one where
-        # nameless calls mean callers withholding their numbers, and one where they mean
-        # the gateway lost the subscription and nothing said so.
-        snapshot["caller_id"] = (
-            "held" if self._sender.caller_id_subscribed else "not held"
-        )
         # The one fact the console's banner reads. It is here rather than derived in the
         # template so the banner and the diagnostics page cannot disagree about whether
         # the modem is reachable — and it is the whole link, not one port, because a
         # gateway with only its command port is not one that can receive anything.
         snapshot["modem_detected"] = self.link_in_service
-        # The voice route, from the watcher rather than from the sweep: the sweep's row
-        # reports the module's two digits in the vendor's terms, and whether the route is
-        # *available* is a conclusion gated on registration. "voice route: unavailable"
-        # on a page during a reset is the same wrong statement as the alert would be.
-        snapshot.update(self._voice_route.snapshot())
         return snapshot
 
     async def collect_diagnostics(self, only: tuple[str, ...] | None = None) -> list[dict]:
@@ -1772,25 +1529,6 @@ class ModemManager:
         # First, so the operator sees it before the readings: during a recovery the radio
         # is deliberately off, and an unannotated snapshot reads as a dead modem.
         state = [{"key": "gateway", "cmd": "—", "parsed": self.health_snapshot()}]
-        # Before the modem is asked anything, and therefore still there when it has
-        # stopped answering. A caller-ID subscription dropped without a `CFUN` cycle is
-        # invisible to the record above — the gateway believes it holds something it does
-        # not — and the only symptom is calls arriving with no number where they used to
-        # carry one. That is a rate, and a rate needs a count to be read off.
-        #
-        # Read the way every other row of this sweep is read — one reading that fails
-        # does not break it. This method is also the alert path's source, and it promises
-        # never to raise; a database that cannot be read during an incident is exactly
-        # when that promise is called in.
-        try:
-            state.append({"key": "calls", "cmd": "—", "parsed": {
-                "calls_total": await queries.count_inbound_calls(),
-                "calls_without_number": await queries.count_calls_without_number(),
-            }})
-        except Exception as e:
-            state.append({"key": "calls", "cmd": "—",
-                          "error": f"could not read the call log: {type(e).__name__}: {e}"})
-
         try:
             await self._sender.command("AT", timeout=2.0)
         except Exception as e:
@@ -1857,33 +1595,28 @@ class ModemManager:
         await announce_verification_outcomes()
 
     async def _end_verifications_whose_route_died(self) -> None:
-        """A rung proven at the offer can stop holding while the person is still dialling.
+        """A rung proven at the offer can stop holding while the person is still typing.
 
         The gap is not small. A verification's default life is five minutes, and one
         recovery of this modem is bounded at three hundred seconds of gate-closed time
         plus a thirty-second settle — so a recovery can consume a whole window. "Expired",
-        told to a person who did call, on time, from the right number, is the gateway
+        told to a person who was asked to text us and could not be heard, is the gateway
         reporting the one thing that did not happen.
 
-        🔴 What this cannot do is recover the call. Inbound SMS has a buffer — messages
-        accumulate in modem memory while the link is down and are reconciled by a scan
-        when it returns — and a call has none: it exists nowhere in the modem, nowhere in
-        the log, and the caller heard the carrier's voicemail. The asymmetry is a property
-        of the bearer. What is forbidden is concealing it, which is why the reason names
-        the outage instead of the clock.
-
         🔴 **Only the rungs the subscriber acts on are re-proved** — the owner's decision of
-        23.09.2026, task 7.2. On `call_in` and `sms_in` the event is still ahead: the
-        precondition has to hold for the whole window, because a subscription that has
-        lapsed means the call or message the person is about to send will confirm nothing.
-        On the rungs this gateway places, the selection *was* the placement — the door
-        walked the ladder inside it, a vendor was contacted and billed, and the person has
-        already heard the call or read the code. Re-proving that precondition afterwards
-        asks whether we *could* place it again, which is not a question anything is waiting
-        on; and answering "no" destroys a verification that is already paid for. Live, the
-        owner editing `ucaller_key` on `/admin/` would end every open paid verification
-        within the minute, with a reason saying the route had lost a precondition it had in
-        fact already used.
+        23.09.2026, task 7.2. On `sms_in` the event is still ahead: the precondition has to
+        hold for the whole window, because a link that has gone means the message the person
+        is about to send will not be read. On the rungs this gateway places, the selection
+        *was* the placement — the door walked the ladder inside it, a vendor was contacted
+        and billed, and the person has already heard the call or read the code. Re-proving
+        that precondition afterwards asks whether we *could* place it again, which is not a
+        question anything is waiting on; and answering "no" destroys a verification that is
+        already paid for. Live, the owner editing `ucaller_key` on `/admin/` would end every
+        open paid verification within the minute, with a reason saying the route had lost a
+        precondition it had in fact already used.
+
+        A row on a rung this build no longer knows — a verification left open across a
+        deployment that retired it — has no probe, and ends here with the same reason.
 
         The boundary is read from `placement` rather than listed here. A list of rung names
         in this sweep would drift away from `PLACED_HERE` silently, and the drift is only
@@ -1894,10 +1627,7 @@ class ModemManager:
         if not open_rows:
             return
         for row in open_rows:
-            # A registry per row, because the rung is being re-proved *under* this
-            # verification: its own open window must not be the reason its rung looks
-            # unavailable.
-            registry = self._verification_registry(excluding=row["id"])
+            registry = self._verification_registry()
             offered = {o.route for o in await registry.offer(row["phone"])}
             if row["route"] in offered:
                 continue
@@ -1911,12 +1641,10 @@ class ModemManager:
                     row["id"], row["route"],
                 )
 
-    def _verification_registry(self, *, excluding: int | None = None):
+    def _verification_registry(self):
         """The ladder as the settings have it right now, against this modem."""
         return routes.Registry(
-            probes=build_probes(self, ims_proof=getattr(self, "ims_proof", None),
-                                excluding=excluding,
-                                tg_token=store.tg_gateway_token,
+            probes=build_probes(self, tg_token=store.tg_gateway_token,
                                 ucaller_bearer=ucaller.configured_bearer() or "",
                                 # The sweep re-proves only rungs nothing is placed for,
                                 # and `tg_user` is placed: there is no application to ask.

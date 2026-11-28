@@ -3,7 +3,7 @@ id: doc-5
 title: outbound-send
 type: specification
 created_date: '2026-09-25T11:58:00Z'
-updated_date: '2026-11-28T11:44:43Z'
+updated_date: '2026-11-28T12:31:31Z'
 ---
 # outbound-send Specification
 
@@ -196,8 +196,8 @@ SHALL NOT wait on it indefinitely, and the line that followed SHALL still be han
 - **THEN** an `unparsable` record and an ERROR are written
 
 #### Scenario: Another URC falls between the two lines
-- **WHEN** `+CDS: 25`, `RING`, then the PDU arrive
-- **THEN** `RING` is handled and the report is attributed as usual
+- **WHEN** `+CDS: 25`, another unsolicited line, then the PDU arrive
+- **THEN** that line is handled and the report is attributed as usual
 
 ### Requirement: A `sent` message with no delivery report expires
 

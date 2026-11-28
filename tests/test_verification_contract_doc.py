@@ -31,7 +31,7 @@ from app.db.connection import close_db, init_db
 from app.db.migrate import run_migrations
 from app.settings_store import SPEC_BY_KEY, store
 from app.verification.dispatch import push_verification
-from app.verification.routes import ALL_ROUTES, CALL_IN, SMS_IN
+from app.verification.routes import ALL_ROUTES, SMS_IN
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "verification-api.md"
 
@@ -263,12 +263,6 @@ def test_every_method_a_confirmation_can_name_is_documented():
         await queries.check_verification(typed, "app1", code="1234", max_attempts=5)
         seen.add((await queries.get_verification(typed, "app1"))["confirmed_by"])
 
-        called = await queries.create_verification("app1", PHONE, code="2345",
-                                                   ttl_seconds=300)
-        await queries.select_route(called, "app1", route=CALL_IN)
-        await queries.confirm_by_inbound_call(PHONE, method=CALL_IN)
-        seen.add((await queries.get_verification(called, "app1"))["confirmed_by"])
-
         texted = await queries.create_verification("app1", PHONE, code="3456",
                                                    ttl_seconds=300)
         await queries.select_route(texted, "app1", route=SMS_IN)
@@ -277,7 +271,7 @@ def test_every_method_a_confirmation_can_name_is_documented():
         return seen
 
     methods = _run(body)
-    assert methods == {"check", CALL_IN, SMS_IN}, methods
+    assert methods == {"check", SMS_IN}, methods
 
     section = _section("### `method` is not `route`")
     undocumented = sorted(m for m in methods if f"`{m}`" not in section)
@@ -304,7 +298,7 @@ def test_the_push_body_is_the_one_the_gateway_actually_sends(monkeypatch):
     monkeypatch.setattr(dispatch_mod, "deliver", fake_deliver)
 
     async def body():
-        await push_verification(9, "app1", "confirmed", method="call_in", reason=None)
+        await push_verification(9, "app1", "confirmed", method="sms_in", reason=None)
         return sent
 
     payloads = _run(body)

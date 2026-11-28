@@ -18,8 +18,7 @@ would have been offered wrongly rather than not at all.
 🔴 **Its precondition is not `sms_in`'s, and writing both as `link_in_service` would have
 retired `sms_in` outright.** `sms_in` sits last in the offer order and is dropped
 whenever anything earlier proves itself, so an identical precondition means it is never
-offered again — and `sms_in` is the whole subject of the sibling change
-`verify-by-inbound-contact`. The two rungs are the two directions: this gateway sending
+offered again. The two rungs are the two directions: this gateway sending
 (`modem.can_transmit`, the command port) against the subscriber sending to us
 (`modem.can_receive`, the URC port). Written that way, the state where the sender port is
 gone and the reader is not is exactly the state in which asking the person to text us is
@@ -44,26 +43,15 @@ from __future__ import annotations
 from app.db import queries
 from app.verification import rule, template, tg_user_carrier
 from app.verification.routes import (
-    CALL_IN, FLASH_CALL, SMS_IN, SMS_OUT, TG_GATEWAY, TG_USER, Proof,
+    FLASH_CALL, SMS_IN, SMS_OUT, TG_GATEWAY, TG_USER, Proof,
 )
 
 
 def build_probes(
     modem, *, tg_token: str, ucaller_bearer: str, app_id: str | None,
-    ims_proof=None, excluding: int | None = None, tg_reachability=None,
+    tg_reachability=None,
 ) -> dict:
     """The probes the gateway can actually run today, ready for the registry.
-
-    `ims_proof` is the seam onto the sibling change `watch-the-voice-route`, which is
-    required to report when the voice route was last successfully measured. It is a
-    callable returning a `Proof` whose `measured_at` is that time — the registry applies
-    the maximum age, because how stale a proof may be is this capability's decision and
-    not the measurer's. Absent, the `call_in` rung is unavailable, which is the failing
-    direction the norm demands: an unread precondition is not a satisfied one.
-
-    `excluding` names a verification whose own open window must not count against it. It
-    is set when a rung is re-proved *under* an open verification, and left unset when the
-    question is "can a new one be carried".
 
     `tg_token` and `ucaller_bearer` are passed rather than read from the settings here, so
     that a probe never silently reaches for global state — and they carry **no default**,
@@ -87,50 +75,16 @@ def build_probes(
     it can be offered depends on who is asking. The manager's sweep passes `None` — it
     never re-proves a rung the gateway places, and `tg_user` is one.
 
-    `tg_reachability` is the seam onto `carry-telegram-on-any-uplink`, on the same terms as
-    `ims_proof`: absent, it is not consulted, and neither of them is a credential.
+    `tg_reachability` is the seam onto `carry-telegram-on-any-uplink`: absent, it is not
+    consulted, and it is not a credential.
     """
     return {
-        CALL_IN: _call_in_probe(modem, ims_proof, excluding),
         SMS_IN: _sms_in_probe(modem),
         SMS_OUT: _sms_out_probe(modem),
         TG_GATEWAY: _tg_gateway_probe(tg_token, tg_reachability),
         FLASH_CALL: _flash_call_probe(ucaller_bearer),
         TG_USER: _tg_user_probe(app_id),
     }
-
-
-def _call_in_probe(modem, ims_proof, excluding=None):
-    async def probe(phone: str) -> Proof:
-        # Three separate things have to hold, and they fail for different reasons.
-        #
-        # The caller-ID subscription is the gateway's own record — `AT+CLIP?` does not
-        # answer on this device — and without it a call arrives anonymous, which confirms
-        # nothing. That is the difference between "the caller withheld their number"
-        # (ordinary) and "this rung should not have been offered".
-        if not modem.caller_id_held:
-            return Proof(holds=False, reason="the caller-ID subscription is not held")
-
-        # An incoming call reaches this modem only while IMS is registered, and when it
-        # goes off `RING` simply stops arriving — no error anywhere. This is the silent
-        # death the whole norm exists for.
-        if ims_proof is None:
-            return Proof(holds=False,
-                         reason="no reading of the voice route is available")
-        proof = await ims_proof()
-        if not proof.holds:
-            return proof
-
-        # A call carries no code, so attribution rests entirely on the number and the
-        # window. Two open windows on one number would leave an arriving call belonging
-        # to neither with certainty.
-        if await queries.has_open_verification(
-                phone, route=CALL_IN, excluding=excluding):
-            return Proof(holds=False,
-                         reason="this number already has a call verification open")
-        return proof
-
-    return probe
 
 
 def _sms_in_probe(modem):
@@ -209,9 +163,9 @@ def _tg_gateway_probe(token, reachability):
     So the probe places nothing, and there is nothing free left for it to place.
 
     What justifies offering the rung on a held token is that this rung does **not** die
-    silently, which is the property the whole registry exists for. When `call_in` is
-    dead, `RING` simply stops arriving and the person waits out the window for a call
-    that can never come. When this rung is dead, the adapter's own bound expires, the
+    silently, which is the property the whole registry exists for. When `sms_in` is
+    dead, nothing says so and the person waits out the window for a message that will
+    never be read. When this rung is dead, the adapter's own bound expires, the
     check is recorded as possibly charged, and the ladder advances to `flash_call`. A
     loud, bounded failure is handled where it happens rather than pre-empted here.
 
@@ -258,8 +212,7 @@ def _flash_call_probe(bearer):
     silently. A dead uCaller answers: the credential is `401`, an empty account is `1002`,
     a switched-off service is `4`, and every one of them arrives over HTTP 200 inside the
     ladder's bound and wakes the operator by name. The rung that dies silently is
-    `call_in`, where `RING` simply stops arriving, and that is the one this registry was
-    built for.
+    `sms_in`, where an unread message says nothing to anybody.
 
     ⚠️ **Measured for promptness on the other rung, not on this one.** The 260 ms figure
     behind the Telegram probe's argument is the Telegram vendor's; uCaller's round trip

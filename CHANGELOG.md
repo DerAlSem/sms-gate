@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+- **Voice on the modem.** The `call_in` verification rung (the subscriber calls the gateway),
+  the IMS watch and its three alerts, the caller-ID subscription, `RING`/`+CLIP` handling, the
+  IMS, caller-ID and call-count rows of the modem page, and the `deploy/ims-*.py` probes. At
+  startup `call_in` is taken out of the stored rung order, per-application denials and routing
+  rule, and `verification_call_in_ttl_seconds` is deleted. The `inbound_calls` table and its
+  rows are kept. Nothing is written to the module. `sms_in` is unchanged.
+
 ## [0.18.0] - 2026-09-03
 
 A delivery report could land on a message it was not about.

@@ -1,13 +1,13 @@
 """An open verification ends by itself, and its end is announced.
 
 An expiry computed only when somebody next asks never fires for the case that matters.
-The person who never got the call has no reason to come back with a code, so nothing
+The person who never got the code has no reason to come back with a code, so nothing
 triggers the lazy check and the application holds a session open for ever, waiting on an
 answer that will not be computed.
 
 The second half is harder than the sweep and is why the enumerating guard at the bottom of
 this file exists: the sweep is not the only writer of a terminal state. A confirmation
-arrives from a call, an exhausted attempt count fails a verification, a route dies under an
+arrives from a message, an exhausted attempt count fails a verification, a route dies under an
 open one. Every one of them owes the application a word, and "every one" is a claim that
 rots the moment somebody adds the next writer.
 """
@@ -25,7 +25,7 @@ from app.db.connection import close_db, get_db, init_db
 from app.db.migrate import run_migrations
 from app.settings_store import store
 from app.verification.dispatch import announce_verification_outcomes
-from app.verification.routes import CALL_IN, FLASH_CALL, SMS_IN, SMS_OUT, TG_GATEWAY
+from app.verification.routes import FLASH_CALL, SMS_IN, SMS_OUT, TG_GATEWAY
 
 PHONE = "+79261234888"
 
@@ -38,8 +38,8 @@ def _run(body):
         await store.load()
         await store.set_many({
             "delivery_dispatch": '[{"app_id":"app1","webhook_url":"https://x/hook"}]',
-            # Both rungs need a number for the subscriber to reach; without it neither is
-            # offerable and every re-proof below would read as a route that had died.
+            # `sms_in` needs a number for the subscriber to reach; without it the rung is
+            # not offerable and every re-proof below would read as a route that had died.
             "gateway_msisdn": "+79990001122",
         })
         return await body()
@@ -63,7 +63,7 @@ def pushed(monkeypatch):
     return sent
 
 
-async def _open(route=CALL_IN, ttl=300, code="1234"):
+async def _open(route=SMS_IN, ttl=300, code="1234"):
     vid = await queries.create_verification("app1", PHONE, code=code, ttl_seconds=ttl)
     await queries.select_route(vid, "app1", route=route)
     return vid
@@ -121,12 +121,12 @@ def test_a_confirmation_names_the_method_that_proved_it(pushed):
     rather than assume the strongest."""
     async def body():
         await _open()
-        await queries.confirm_by_inbound_call(PHONE, method=CALL_IN)
+        await queries.confirm_by_inbound_message(PHONE, code="1234", method=SMS_IN)
         await announce_verification_outcomes()
 
     _run(body)
     assert pushed[0]["status"] == "confirmed"
-    assert pushed[0]["method"] == CALL_IN
+    assert pushed[0]["method"] == SMS_IN
 
 
 def test_no_announcement_ever_carries_the_code(pushed):
@@ -141,8 +141,8 @@ def test_no_announcement_ever_carries_the_code(pushed):
 
 
 def test_a_verification_whose_route_died_ends_naming_that_rather_than_expiring(pushed):
-    """7.2 — "expired" told to a person who did call, on time, from the right number is
-    the gateway reporting the one thing that did not happen. A recovery of this modem is
+    """7.2 — "expired" told to a person who was asked to text us and could not be heard
+    is the gateway reporting the one thing that did not happen. A recovery of this modem is
     bounded at three hundred seconds of gate-closed time plus a settle, so it can consume
     a verification's whole window."""
     async def body():
@@ -195,7 +195,6 @@ _TERMINAL_STATUSES = {"confirmed", "failed", "expired"}
 # the point: the failure forces a decision about who tells the application.
 KNOWN_VERIFICATION_TERMINAL_WRITERS = {
     "fail_verification": {"failed"},
-    "confirm_by_inbound_call": {"confirmed"},
     "confirm_by_inbound_message": {"confirmed"},
     "check_verification": {"confirmed", "failed"},
     "expire_due_verifications": {"expired"},
@@ -386,17 +385,16 @@ def test_an_open_verification_whose_route_died_is_ended_by_the_sweep(pushed, mon
     import app.modem.manager as manager_mod
 
     class DeadRoute:
-        # Stands in for the serial link, which is what the manager's own
-        # `caller_id_held` reads — replacing the manager's property instead would test
-        # the fake rather than the chain.
-        caller_id_subscribed = False    # the subscription is gone
-        in_service = True
+        # Stands in for the serial link, which is what the manager's own `can_receive`
+        # reads — replacing the manager's property instead would test the fake rather
+        # than the chain.
+        in_service = False
 
     async def body():
         m = manager_mod.ModemManager("/dev/null", "/dev/null")
         m._sender = DeadRoute()
         m._reader_link = DeadRoute()
-        vid = await _open(CALL_IN)
+        vid = await _open(SMS_IN)
         await m.verification_step()
         row = await queries.get_verification(vid, "app1")
         return vid, row["status"], row["reason"]
@@ -412,15 +410,19 @@ def test_a_verification_whose_route_still_holds_is_left_alone(pushed, monkeypatc
     import app.modem.manager as manager_mod
 
     class LiveRoute:
-        caller_id_subscribed = True
         in_service = True
+
+    # The state `sms_in` is offered in: the modem receives and cannot transmit. With the
+    # sender back, `sms_out` proves itself, the offer drops `sms_in` as dearer, and the
+    # sweep ends the verification — SG-58.
+    class DownRoute:
+        in_service = False
 
     async def body():
         m = manager_mod.ModemManager("/dev/null", "/dev/null")
-        m._sender = LiveRoute()
+        m._sender = DownRoute()
         m._reader_link = LiveRoute()
-        m.ims_proof = _ims_holds()
-        vid = await _open(CALL_IN)
+        vid = await _open(SMS_IN)
         await m.verification_step()
         return (await queries.get_verification(vid, "app1"))["status"]
 
@@ -428,12 +430,27 @@ def test_a_verification_whose_route_still_holds_is_left_alone(pushed, monkeypatc
     assert pushed == []
 
 
-def _ims_holds():
-    from app.verification.routes import Proof
+def test_a_verification_left_open_on_a_retired_rung_is_ended_with_a_reason(pushed):
+    """A row selected before the deployment that removed `call_in`. Nothing can prove
+    that rung any more, so the sweep ends it and says so, rather than letting it run out."""
+    import app.modem.manager as manager_mod
 
-    async def proof():
-        return Proof(holds=True)
-    return proof
+    class LiveRoute:
+        in_service = True
+
+    async def body():
+        m = manager_mod.ModemManager("/dev/null", "/dev/null")
+        m._sender = LiveRoute()
+        m._reader_link = LiveRoute()
+        vid = await _open("call_in")
+        await m.verification_step()
+        row = await queries.get_verification(vid, "app1")
+        return row["status"], row["reason"]
+
+    status, reason = _run(body)
+    assert status == "failed"
+    assert "call_in" in reason, reason
+    assert [p["status"] for p in pushed] == ["failed"]
 
 
 # --- 7.1 — the sweep against a rung whose precondition is a credential -------------------
@@ -445,7 +462,7 @@ def test_a_call_verification_survives_the_sweep_while_the_credential_is_held(pus
     for, and the person's phone was still ringing when the application was told the route
     had died.
 
-    The positive control above uses `call_in`, whose precondition is the modem, so it says
+    The positive control above uses `sms_in`, whose precondition is the modem, so it says
     nothing about a rung proved from the settings. This is the same assertion for the only
     rung the gateway pays a vendor to ring.
 
@@ -458,7 +475,6 @@ def test_a_call_verification_survives_the_sweep_while_the_credential_is_held(pus
     import app.modem.manager as manager_mod
 
     class LiveRoute:
-        caller_id_subscribed = True
         in_service = True
 
     async def body():
@@ -482,8 +498,8 @@ def test_a_call_verification_survives_the_sweep_while_the_credential_is_held(pus
 # The owner's decision of 23.09.2026, and the boundary is `placement.PLACED_HERE` rather
 # than a list written here: a list in the sweep would drift away from it silently.
 #
-# The reading underneath: `call_in` and `sms_in` need their precondition for the whole
-# window because the event they wait for is still ahead, and the subscriber is the one who
+# The reading underneath: `sms_in` needs its precondition for the whole
+# window because the event it waits for is still ahead, and the subscriber is the one who
 # acts. On `tg_gateway`, `flash_call` and `sms_out` the selection *is* the placement — the
 # door walked the ladder inside it, a vendor was contacted, and the person has already
 # heard the call or read the code. Withdrawing the credential afterwards cancels nothing
@@ -501,7 +517,6 @@ def test_a_paid_call_is_not_re_proved_after_it_has_been_placed(pushed):
     import app.modem.manager as manager_mod
 
     class LiveRoute:
-        caller_id_subscribed = True
         in_service = True
 
     async def body():
@@ -526,7 +541,6 @@ def test_a_telegram_code_already_sent_is_not_re_proved(pushed):
     import app.modem.manager as manager_mod
 
     class LiveRoute:
-        caller_id_subscribed = True
         in_service = True
 
     async def body():
@@ -551,7 +565,6 @@ def test_a_code_handed_to_the_modem_is_not_re_proved(pushed):
     import app.modem.manager as manager_mod
 
     class NoSender:
-        caller_id_subscribed = True
         in_service = False    # `can_transmit` is false, so `sms_out` is not offerable
 
     async def body():
@@ -573,9 +586,9 @@ def test_the_sweep_reads_placed_here_rather_than_a_list_of_its_own(pushed, monke
     """The owner's instruction of 23.09.2026, as a guard rather than a comment: the sweep
     must ask `placement`, so that a rung moving across that boundary moves here too.
 
-    Bitten by moving `call_in` — the one rung the sweep must re-prove — *into*
+    Bitten by moving `sms_in` — the one rung the sweep must re-prove — *into*
     `PLACED_HERE` and asserting the sweep follows. A sweep carrying its own tuple of route
-    names stays red here, which is the whole point; the positive control that `call_in` is
+    names stays red here, which is the whole point; the positive control that `sms_in` is
     re-proved on the real boundary is
     `test_an_open_verification_whose_route_died_is_ended_by_the_sweep` above.
     """
@@ -583,17 +596,16 @@ def test_the_sweep_reads_placed_here_rather_than_a_list_of_its_own(pushed, monke
     from app.verification import placement
 
     class DeadRoute:
-        caller_id_subscribed = False    # the subscription is gone
-        in_service = True
+        in_service = False
 
     monkeypatch.setattr(placement, "PLACED_HERE",
-                        frozenset(placement.PLACED_HERE | {CALL_IN}))
+                        frozenset(placement.PLACED_HERE | {SMS_IN}))
 
     async def body():
         m = manager_mod.ModemManager("/dev/null", "/dev/null")
         m._sender = DeadRoute()
         m._reader_link = DeadRoute()
-        vid = await _open(CALL_IN)
+        vid = await _open(SMS_IN)
         await m.verification_step()
         return (await queries.get_verification(vid, "app1"))["status"]
 

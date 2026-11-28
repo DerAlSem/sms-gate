@@ -491,10 +491,7 @@ def _verification_door():
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from app.verification.routes import Proof
-
     class _FakeModem:
-        caller_id_held = True
         link_in_service = True
         can_transmit = True
         can_receive = True
@@ -502,13 +499,9 @@ def _verification_door():
         def health_snapshot(self):
             return {"modem_detected": True}
 
-    async def holds():
-        return Proof(holds=True)
-
     app = FastAPI()
     app.include_router(api_router.router)
     app.state.modem = _FakeModem()
-    app.state.ims_proof = holds
     return TestClient(app)
 
 

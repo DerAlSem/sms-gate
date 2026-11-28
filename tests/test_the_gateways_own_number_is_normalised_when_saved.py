@@ -34,7 +34,7 @@ from app.db import queries
 from app.db.connection import close_db, get_db, init_db
 from app.db.migrate import run_migrations
 from app.settings_store import SETTINGS_SPEC, SPEC_BY_KEY, seed_from_env, store
-from app.verification.routes import CALL_IN, Proof, SMS_IN
+from app.verification.routes import SMS_IN
 
 E164 = "+79851600019"
 NATIONAL = "8 (985) 160-00-19"
@@ -190,19 +190,13 @@ def test_the_number_is_normalised_against_the_region_the_same_boot_asks_for(monk
 # --- and through the door, which is where the harm was ---------------------------------
 
 class FakeModem:
-    caller_id_held = True
     link_in_service = True
-    can_transmit = True
+    # Cannot transmit, so nothing cheaper proves itself and `sms_in` is offered.
+    can_transmit = False
     can_receive = True
 
     def health_snapshot(self):
         return {"modem_detected": True}
-
-
-def _holds():
-    async def proof():
-        return Proof(holds=True)
-    return proof
 
 
 @pytest.fixture
@@ -222,7 +216,6 @@ def client():
     application = FastAPI()
     application.include_router(router)
     application.state.modem = FakeModem()
-    application.state.ims_proof = _holds()
     try:
         yield TestClient(application)
     finally:
@@ -235,8 +228,8 @@ def test_the_number_handed_to_an_application_is_the_dialable_one(client):
     r = client.post("/verifications", json={"phone": PHONE}, headers=AUTH)
     assert r.status_code == 200, r.text
     offers = {o["route"]: o for o in r.json()["routes"]}
-    asking = {route for route in offers if route in {CALL_IN, SMS_IN}}
-    assert asking, "neither inbound rung was offered; this asserts nothing as written"
+    asking = {route for route in offers if route == SMS_IN}
+    assert asking, "the inbound rung was not offered; this asserts nothing as written"
     for route in asking:
         assert offers[route]["number"] == E164, (
             f"{route} handed the application {offers[route]['number']!r}")

@@ -22,11 +22,11 @@ import asyncio
 import pytest
 
 from app.db import queries
-from app.db.connection import close_db, init_db
+from app.db.connection import get_db, close_db, init_db
 from app.db.migrate import run_migrations
 from app.settings_store import store
 from app.verification import dispatch, ladder, tg_gateway
-from app.verification.routes import CALL_IN, TG_GATEWAY
+from app.verification.routes import FLASH_CALL, TG_GATEWAY
 
 PHONE = "+79851600019"
 
@@ -91,7 +91,10 @@ def test_a_finished_telegram_verification_revokes_its_outstanding_message(
             assert await queries.check_verification(
                 vid, "app1", code="1234", max_attempts=5) == "confirmed"
         elif ending == "expired":
-            await queries.shorten_verification_window(vid, ttl_seconds=-1)
+            db = await get_db()
+            await db.execute("UPDATE verifications SET expires_at = "
+                             "datetime('now', '-1 seconds') WHERE id = ?", (vid,))
+            await db.commit()
         else:
             for _ in range(5):
                 await queries.check_verification(vid, "app1", code="0000",
@@ -107,7 +110,7 @@ def test_a_finished_telegram_verification_revokes_its_outstanding_message(
 def test_a_verification_carried_by_another_route_revokes_nothing(monkeypatch):
     async def body():
         calls = _watch_vendor(monkeypatch)
-        vid = await _carried(route=CALL_IN, vendor_ref="ucaller-1")
+        vid = await _carried(route=FLASH_CALL, vendor_ref="ucaller-1")
         await queries.fail_verification(vid, reason="nobody called")
         await dispatch.announce_verification_outcomes()
 

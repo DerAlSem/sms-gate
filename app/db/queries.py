@@ -1036,24 +1036,6 @@ async def set_carrying_route(verification_id: int, app_id: str, *, route: str) -
         else "ended"
 
 
-async def shorten_verification_window(verification_id: int, *, ttl_seconds: int) -> None:
-    """Bring a verification's deadline in to this rung's own window, never out.
-
-    A rung may hold a shorter window than the capability's default and may not hold a
-    longer one: the deadline the application was told at creation is the ceiling, and a
-    configuration saying otherwise is clamped rather than obeyed. `MIN` does that in the
-    statement itself, so there is no read between the decision and the write.
-    """
-    db = await get_db()
-    await db.execute(
-        "UPDATE verifications "
-        "   SET expires_at = MIN(expires_at, datetime('now', ? || ' seconds')) "
-        " WHERE id = ? AND status = 'pending'",
-        (f"{int(ttl_seconds):+d}", verification_id),
-    )
-    await db.commit()
-
-
 async def fail_verification(verification_id: int, *, reason: str) -> bool:
     """End an open verification with a named reason, and say whether this call did it.
 
@@ -1359,45 +1341,6 @@ async def rungs_awaiting_report(route: str) -> int:
     return int(row[0]) if row else 0
 
 
-async def confirm_by_inbound_call(phone: str, *, method: str) -> int | None:
-    """Confirm the open `call_in` verification for this caller, at most once.
-
-    Returns the id confirmed, or None when the call confirmed nothing — no open
-    verification on that rung for that number, or one that had already closed.
-
-    A single conditional update, like the check door's, and for a sharper reason:
-    repetition is not an edge case here. The modem reports one call fifteen times in
-    sixteen seconds, so a read-then-write would see "pending" fourteen times after the
-    first confirmation and race itself.
-
-    Nothing about the call is required beyond its number, because nothing else is
-    carried. Attribution rests on the number and the single open window, which is why
-    the rung is separately forbidden from having two windows open on one number.
-    """
-    db = await get_db()
-    cursor = await db.execute(
-        "UPDATE verifications SET status = 'confirmed', "
-        "       confirmed_at = CURRENT_TIMESTAMP, confirmed_by = ?, code = NULL, "
-        "       notified = 0 "
-        " WHERE id = (SELECT id FROM verifications "
-        "              WHERE phone = ? AND route = 'call_in' AND status = 'pending' "
-        "                AND expires_at > CURRENT_TIMESTAMP "
-        "              ORDER BY id LIMIT 1)",
-        (method, phone),
-    )
-    await db.commit()
-    if cursor.rowcount != 1:
-        return None
-    async with db.execute(
-        "SELECT id FROM verifications "
-        " WHERE phone = ? AND route = 'call_in' AND status = 'confirmed' "
-        " ORDER BY confirmed_at DESC, id DESC LIMIT 1",
-        (phone,),
-    ) as c:
-        row = await c.fetchone()
-    return row[0] if row else None
-
-
 async def confirm_by_inbound_message(phone: str, *, code: str, method: str) -> int | None:
     """Confirm on the pair of originating number **and** code. Neither half alone.
 
@@ -1488,31 +1431,6 @@ async def mark_verification_notified(verification_id: int) -> bool:
     )
     await db.commit()
     return cursor.rowcount == 1
-
-
-async def has_open_verification(
-    phone: str, *, route: str, excluding: int | None = None,
-) -> bool:
-    """Whether this number already has a live verification on this rung.
-
-    Asked by the `call_in` rung, which carries no code: attribution there rests entirely
-    on the calling number and a single open window, so a second window on one number
-    would leave an arriving call belonging to neither with certainty.
-
-    `excluding` is for re-proving a rung *under* an open verification. Without it the
-    question answers itself — the verification being checked is the open window — and the
-    sweep that watches for dead routes would end every call verification a minute after
-    it was selected. The positive control in
-    `tests/test_verification_outcome_reaches_the_app.py` is what caught that.
-    """
-    db = await get_db()
-    async with db.execute(
-        "SELECT 1 FROM verifications "
-        " WHERE phone = ? AND route = ? AND status = 'pending' "
-        "   AND expires_at > CURRENT_TIMESTAMP AND id IS NOT ? LIMIT 1",
-        (phone, route, excluding),
-    ) as cursor:
-        return await cursor.fetchone() is not None
 
 
 async def get_verification(verification_id: int, app_id: str) -> aiosqlite.Row | None:
@@ -1733,66 +1651,6 @@ async def prune_verifications(max_age_days: int) -> int:
     )
     await db.commit()
     return cursor.rowcount
-
-
-async def record_inbound_call(
-    *, phone: str | None = None, raw_number: str | None = None, outcome: str,
-    reason: str | None = None,
-) -> int:
-    """Write down one incoming call, whatever became of it.
-
-    Written on the first `RING`, before anything is known about who is calling: the event
-    is the call, and the number is a fact that may or may not follow it. A call recorded
-    only once its number arrived would lose exactly the calls this store exists to make
-    visible — the nameless ones.
-    """
-    db = await get_db()
-    async with db.execute(
-        "INSERT INTO inbound_calls (phone, raw_number, outcome, reason) "
-        "VALUES (?, ?, ?, ?)",
-        (phone, raw_number, outcome, reason),
-    ) as cursor:
-        await db.commit()
-        return cursor.lastrowid  # type: ignore[return-value]
-
-
-async def attach_inbound_call_number(
-    call_id: int, *, phone: str | None, raw_number: str, outcome: str,
-    verification_id: int | None = None,
-) -> None:
-    """The first `+CLIP` of a call, joined to the row its `RING` opened.
-
-    `phone` stays None when what arrived is not a number we can match against; the raw
-    form is recorded regardless, so "who called us" has an answer even where "which
-    verification was this" does not.
-    """
-    db = await get_db()
-    await db.execute(
-        "UPDATE inbound_calls SET phone = ?, raw_number = ?, outcome = ?, "
-        "       verification_id = ? WHERE id = ?",
-        (phone, raw_number, outcome, verification_id, call_id),
-    )
-    await db.commit()
-
-
-async def count_inbound_calls() -> int:
-    db = await get_db()
-    async with db.execute("SELECT COUNT(*) FROM inbound_calls") as cursor:
-        return (await cursor.fetchone())[0]
-
-
-async def count_calls_without_number() -> int:
-    """How many calls arrived that nothing can be attributed by.
-
-    The only detector for a caller-ID subscription dropped without a `CFUN` cycle: the
-    gateway's record of its own `AT+CLIP=1` cannot see that happen, and a rate of
-    nameless calls can.
-    """
-    db = await get_db()
-    async with db.execute(
-        "SELECT COUNT(*) FROM inbound_calls WHERE phone IS NULL"
-    ) as cursor:
-        return (await cursor.fetchone())[0]
 
 
 async def delete_inbound(message_id: int) -> None:

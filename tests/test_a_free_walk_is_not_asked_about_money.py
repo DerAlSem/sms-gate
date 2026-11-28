@@ -34,7 +34,7 @@ from app.db import queries
 from app.db.connection import close_db, init_db
 from app.db.migrate import run_migrations
 from app.settings_store import store
-from app.verification.routes import FLASH_CALL, SMS_OUT, Proof
+from app.verification.routes import FLASH_CALL, SMS_OUT
 
 MTS = "+79161234777"        # the shipped rule does not name МТС: ladder is ["sms_out"]
 MEGAFON = "+79261234888"    # named, and its ladder is paid
@@ -42,7 +42,6 @@ AUTH = {"Authorization": "Bearer token-app1"}
 
 
 class FakeModem:
-    caller_id_held = True
     link_in_service = True
     can_transmit = True
     can_receive = True
@@ -55,12 +54,6 @@ class FakeModem:
 
     async def enqueue(self, message_id, phone, text, app_id):
         self.sent.append((message_id, phone, text, app_id))
-
-
-def _holds():
-    async def proof():
-        return Proof(holds=True)
-    return proof
 
 
 @pytest.fixture
@@ -85,7 +78,6 @@ def app():
     application = FastAPI()
     application.include_router(router)
     application.state.modem = FakeModem()
-    application.state.ims_proof = _holds()
     try:
         yield application
     finally:

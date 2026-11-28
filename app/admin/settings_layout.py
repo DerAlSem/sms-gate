@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 
 from app.settings_store import Spec, SPEC_BY_KEY, cast_value, to_str, store
 from app.verification.routes import (
-    APP_BOT, CALL_IN, FLASH_CALL, MAX_USER, SMS_IN, SMS_OUT, TG_GATEWAY, TG_USER,
+    APP_BOT, FLASH_CALL, MAX_USER, SMS_IN, SMS_OUT, TG_GATEWAY, TG_USER,
 )
 
 N_ = lambda s: s  # noqa: E731 — a marker for pybabel, not a real translation call
@@ -30,7 +30,6 @@ N_ = lambda s: s  # noqa: E731 — a marker for pybabel, not a real translation 
 # comma-separated value it edits. The label is `N_`-wrapped for the same reason every
 # other label in this module is: the template translates it, this module never does.
 RUNGS: tuple[tuple[str, str], ...] = (
-    (CALL_IN, N_("Subscriber's call to our number")),
     (SMS_IN, N_("Subscriber's SMS to our number")),
     (SMS_OUT, N_("SMS carrying the code")),
     (FLASH_CALL, N_("Flash call (uCaller)")),
@@ -125,13 +124,10 @@ SECTIONS: tuple[Section, ...] = (
               "down to, e.g. {\"gmp_app\": [\"tg_user\", \"tg_gateway\"]}. Blank "
               "denies nothing.")),
         _f("gateway_msisdn", N_("The gateway's own phone number"),
-           N_("The number a subscriber must call or text. Blank means the rungs that "
-              "need it are never offered.")),
+           N_("The number a subscriber must text. Blank means the rung that needs it is "
+              "never offered.")),
         _f("verification_ttl_seconds", N_("How long a verification stays open"),
            N_("Seconds before an open verification expires.")),
-        _f("verification_call_in_ttl_seconds", N_("How long the call-in rung stays open"),
-           N_("Seconds a call_in verification stays open; capped by how long the "
-              "verification itself stays open, above.")),
         _f("verification_max_attempts", N_("Wrong codes allowed"),
            N_("How many wrong codes are tolerated before a verification stops accepting "
               "any.")),

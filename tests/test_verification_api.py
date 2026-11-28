@@ -17,14 +17,13 @@ from app.db import queries
 from app.db.connection import close_db, init_db
 from app.db.migrate import run_migrations
 from app.settings_store import store
-from app.verification.routes import CALL_IN, SMS_IN, SMS_OUT, TG_GATEWAY, Proof
+from app.verification.routes import SMS_IN, SMS_OUT, TG_GATEWAY
 
 PHONE = "+79261234888"
 AUTH = {"Authorization": "Bearer token-app1"}
 
 
 class FakeModem:
-    caller_id_held = True
     link_in_service = True
     can_transmit = True
     can_receive = True
@@ -32,17 +31,31 @@ class FakeModem:
     def health_snapshot(self):
         return {"modem_detected": True}
 
-
-def _holds():
-    async def proof():
-        return Proof(holds=True)
-    return proof
+    async def enqueue(self, *args, **kwargs):
+        return None
 
 
-def _fails():
-    async def proof():
-        return Proof(holds=False, reason="ims not registered")
-    return proof
+class TextingOnly(FakeModem):
+    """Receives and cannot transmit: nothing cheaper proves itself, so `sms_in` is offered."""
+
+    link_in_service = False
+    can_transmit = False
+
+
+class Down(TextingOnly):
+    can_receive = False
+
+
+def _only_texting(app):
+    app.state.modem = TextingOnly()
+
+
+def _text_the_code(vid):
+    async def confirm():
+        code = (await queries.get_verification(vid, "app1"))["code"]
+        return await queries.confirm_by_inbound_message(PHONE, code=code, method=SMS_IN)
+
+    return asyncio.run(confirm())
 
 
 @pytest.fixture
@@ -62,13 +75,16 @@ def app():
         await queries.create_app("app1", "token-app1")
         await queries.create_app("app2", "token-app2")
         await store.load()
-        await store.set_many({"gateway_msisdn": "+79990001122"})
+        # Words for app1: the modem is the rung a stock fixture can offer.
+        await store.set_many({
+            "gateway_msisdn": "+79990001122",
+            "verification_templates": '[{"app_id":"app1","template":"code {code}"}]',
+        })
 
     asyncio.run(setup())
     application = FastAPI()
     application.include_router(router)
     application.state.modem = FakeModem()
-    application.state.ims_proof = _holds()
     try:
         yield application
     finally:
@@ -94,10 +110,11 @@ def test_creation_answers_with_an_id_and_the_routes_that_can_carry_it(client):
     assert isinstance(body["id"], int)
     # `sms_out` rides here from 21.09.2026 (task 4.17c): the shipped rule sends an
     # unresolved operator to the modem, and the modem can transmit in this fixture.
-    assert [o["route"] for o in body["routes"]] == [CALL_IN, SMS_OUT]
+    assert [o["route"] for o in body["routes"]] == [SMS_OUT]
 
 
-def test_the_answer_says_what_the_person_must_do_and_names_no_estate(client):
+def test_the_answer_says_what_the_person_must_do_and_names_no_estate(app, client):
+    _only_texting(app)
     body = _create(client).json()
     instruction = body["routes"][0]["instruction"]
     assert "+79990001122" in instruction
@@ -174,11 +191,7 @@ def test_an_unblocked_number_on_the_same_door_still_opens_one(client):
 
 def test_no_route_proving_itself_is_refused_in_the_same_answer(app, client):
     """6.7 — rather than opening a verification whose only possible outcome is to expire."""
-    app.state.ims_proof = _fails()
-    app.state.modem = type("Down", (), {"caller_id_held": True,
-                                        "link_in_service": False,
-                                        "can_transmit": False,
-                                        "can_receive": False})()
+    app.state.modem = Down()
     r = _create(client)
     assert r.status_code == 422
     assert "no_route_available" in r.text
@@ -193,16 +206,17 @@ def test_no_route_proving_itself_is_refused_in_the_same_answer(app, client):
 
 # --- selection --------------------------------------------------------------------------
 
-def test_the_consumer_picks_a_route_and_the_gateway_carries_it_by_that_one(client):
+def test_the_consumer_picks_a_route_and_the_gateway_carries_it_by_that_one(app, client):
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    r = client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    r = client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
     assert r.status_code == 200, r.text
-    assert r.json()["route"] == CALL_IN
+    assert r.json()["route"] == SMS_IN
 
     async def row():
         return dict(await queries.get_verification(vid, "app1"))
 
-    assert asyncio.run(row())["route"] == CALL_IN
+    assert asyncio.run(row())["route"] == SMS_IN
 
 
 def test_a_route_that_was_never_offered_is_refused_with_that_reason(client):
@@ -216,19 +230,21 @@ def test_a_route_that_was_never_offered_is_refused_with_that_reason(client):
 def test_a_route_whose_precondition_has_since_lapsed_is_refused(app, client):
     """Refused with that reason rather than attempted: the proof decays after the offer,
     and the gap between offer and selection is where it decays."""
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    app.state.ims_proof = _fails()
-    r = client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    app.state.modem = Down()
+    r = client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
     assert r.status_code == 422
     assert "not_offered" in r.text
 
 
-def test_a_second_selection_is_refused_rather_than_hopping(client):
+def test_a_second_selection_is_refused_rather_than_hopping(app, client):
     """The gateway never moves a verification to another route by itself, and it does not
     let the door do it either — one route at a time."""
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
-    r = client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
+    r = client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
     assert r.status_code == 422
     assert "already_selected" in r.text
 
@@ -252,33 +268,21 @@ def test_another_application_cannot_see_or_spend_a_verification(client):
 
 # --- poll ---------------------------------------------------------------------------------
 
-def test_the_poll_names_the_method_that_confirmed(client):
+def test_the_poll_names_the_method_that_confirmed(app, client):
     """An application whose stakes do not tolerate the weakest of these must be able to
     see what it got, and must not have to assume the strongest."""
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
 
-    async def confirm():
-        return await queries.confirm_by_inbound_call(PHONE, method=CALL_IN)
-
-    assert asyncio.run(confirm()) == vid
+    assert _text_the_code(vid) == vid
     body = client.get(f"/verifications/{vid}", headers=AUTH).json()
     assert body["status"] == "confirmed"
-    assert body["method"] == CALL_IN
+    assert body["method"] == SMS_IN
     assert "code" not in body
 
 
 # --- 4.47 — the template refusal, and it belongs to the rung rather than the application
-
-def _only_the_modem(app):
-    """The one estate in which this refusal can fire: the modem, and nothing else.
-
-    `call_in` is dropped by a voice route that cannot prove itself, `tg_gateway` by the
-    absent token this fixture already ships with, and `sms_in` by `sms_out` being cheaper
-    than it. What is left is the rung that needs wording of ours.
-    """
-    app.state.ims_proof = _fails()
-
 
 def test_an_application_with_no_template_is_refused_at_accept(app, client):
     """The requirement's own words: SHALL NOT accept a request it already knows it
@@ -289,8 +293,6 @@ def test_an_application_with_no_template_is_refused_at_accept(app, client):
     line of configuration — and refused *after* acceptance it would spend a code, a row
     and the person's patience to say the same thing.
     """
-    _only_the_modem(app)
-
     async def clear():
         await store.set_many({"verification_templates": "[]"})
 
@@ -308,8 +310,6 @@ def test_an_application_with_no_template_is_refused_at_accept(app, client):
 
 def test_the_same_estate_with_a_template_opens_one(app, client):
     """The positive control on the refusal: the only thing that differs is the setting."""
-    _only_the_modem(app)
-
     async def configure():
         await store.set_many({"verification_templates":
                               '[{"app_id":"app1","template":"code {code}"}]'})
@@ -324,8 +324,6 @@ def test_a_template_for_another_rung_does_not_serve_the_modem(app, client):
     """SG-34: the template belongs to the rung. An application whose only template names
     `tg_user` has no words for `sms_out`, and when the modem is all that is left the
     request is refused exactly as if it had none."""
-    _only_the_modem(app)
-
     async def configure():
         await store.set_many({"verification_templates":
                               '[{"app_id":"app1","route":"tg_user","template":"c {code}"}]'})
@@ -338,8 +336,6 @@ def test_a_template_for_another_rung_does_not_serve_the_modem(app, client):
 
 def test_a_template_naming_the_modem_serves_it(app, client):
     """The positive control: the same estate, the template naming `sms_out`."""
-    _only_the_modem(app)
-
     async def configure():
         await store.set_many({"verification_templates":
                               '[{"app_id":"app1","route":"sms_out",'
@@ -359,8 +355,6 @@ def test_no_template_does_not_refuse_a_verification_a_paid_rung_can_carry(app, c
     operator, would refuse a request this gateway can in fact fulfil: the consumer may
     pick the Telegram rung, and a rung the rule does not name is still carried alone.
     """
-    _only_the_modem(app)
-
     async def configure():
         await store.set_many({"verification_templates": "[]",
                               "tg_gateway_token": "a-token"})
@@ -372,15 +366,16 @@ def test_no_template_does_not_refuse_a_verification_a_paid_rung_can_carry(app, c
 
 
 def test_no_template_does_not_refuse_one_the_subscriber_carries(app, client):
-    """The same argument for the rungs on which the **person** reaches us: they carry a
+    """The same argument for the rung on which the **person** reaches us: it carries a
     code by construction and there is no wording of ours anywhere in them."""
+    _only_texting(app)
     async def clear():
         await store.set_many({"verification_templates": "[]"})
 
     asyncio.run(clear())
     r = _create(client)
     assert r.status_code == 200, r.text
-    assert CALL_IN in [o["route"] for o in r.json()["routes"]]
+    assert SMS_IN in [o["route"] for o in r.json()["routes"]]
 
 
 # --- the one exception, and it follows the rung rather than the application -------------
@@ -390,20 +385,14 @@ def test_the_code_comes_back_only_when_the_person_is_the_one_who_must_type_it(ap
     from the number being verified, so the owning application must be able to display it —
     it has no other way. The exception follows the rung, not the application.
 
-    🔴 It is handed over **on selection**, not on creation, and the spec's own words say
-    "creation response". They predate this change's own decision to let the consumer pick
-    the rung afterwards: at creation no rung is chosen, and handing the code to an
-    application that then picks `call_in` would give away the secret for nothing.
+    It is handed over **on selection**, not on creation: at creation no rung is chosen,
+    and handing the code to an application that then picks a rung the gateway carries
+    would give away the secret for nothing.
     """
     # Nothing cheaper proves itself, so this rung is on the ladder — which is the only
-    # state in which it can be selected at all. Since 4.17c that takes **both**: the
-    # voice route down, and the modem unable to transmit. It can still receive, which is
-    # the whole case for offering `sms_in` — the person texts us, and we read it.
-    app.state.ims_proof = _fails()
-    app.state.modem = type("ReceiveOnly", (), {"caller_id_held": True,
-                                               "link_in_service": False,
-                                               "can_transmit": False,
-                                               "can_receive": True})()
+    # state in which it can be selected at all: the modem cannot transmit and can still
+    # receive, which is the whole case for offering `sms_in`.
+    _only_texting(app)
     vid = _create(client).json()["id"]
     r = client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
     assert r.status_code == 200, r.text
@@ -415,51 +404,19 @@ def test_the_same_application_on_another_rung_is_not_given_the_code(client):
     gateway itself carries lets the application confirm without the person ever being
     reached, which is the whole guarantee gone."""
     vid = _create(client).json()["id"]
-    r = client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    r = client.post(f"/verifications/{vid}/route", json={"route": SMS_OUT}, headers=AUTH)
     assert r.status_code == 200, r.text
     assert r.json().get("code") is None
 
 
-# --- 7.3 — the call rung's own window ----------------------------------------------------
+# --- the record of a selected rung --------------------------------------------------
 
-def test_choosing_the_call_rung_shortens_the_window_to_its_own(client):
-    """The rung's residual risk scales with the window: an attacker can open a
-    verification on a victim's number and, inside it, give the victim a reason to call.
-    A person is easy to persuade to dial a number and nearly impossible to persuade to
-    text four specific digits, which is the one asymmetry between this rung and the
-    inbound-message one and the reason the window is worth shortening here and nowhere
-    else."""
-    async def shorten():
-        await store.set_many({"verification_call_in_ttl_seconds": 60})
-
-    asyncio.run(shorten())
-    vid = _create(client).json()["id"]
-    before = client.get(f"/verifications/{vid}", headers=AUTH).json()["expires_at"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
-    after = client.get(f"/verifications/{vid}", headers=AUTH).json()["expires_at"]
-    assert after < before, f"the window was not shortened: {before} -> {after}"
-
-
-def test_a_rung_window_longer_than_the_ladders_does_not_lengthen_a_verification(client):
-    """Configurable separately, and never longer than the ladder's. A configuration that
-    says otherwise is clamped rather than obeyed: the capability's deadline is the one
-    the application was told."""
-    async def lengthen():
-        await store.set_many({"verification_call_in_ttl_seconds": 86400})
-
-    asyncio.run(lengthen())
-    vid = _create(client).json()["id"]
-    before = client.get(f"/verifications/{vid}", headers=AUTH).json()["expires_at"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
-    after = client.get(f"/verifications/{vid}", headers=AUTH).json()["expires_at"]
-    assert after == before, f"a rung lengthened a verification: {before} -> {after}"
-
-
-def test_the_selected_rung_is_recorded_as_a_rung_attempted(client):
+def test_the_selected_rung_is_recorded_as_a_rung_attempted(app, client):
     """7.1 — per rung, not per verification, because a ladder has more than one and a
     column on the verification would answer "what did this cost" by overwriting half."""
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
 
     async def rungs():
         from app.db.connection import get_db
@@ -469,7 +426,7 @@ def test_the_selected_rung_is_recorded_as_a_rung_attempted(client):
         ) as cur:
             return [tuple(r) for r in await cur.fetchall()]
 
-    assert asyncio.run(rungs()) == [(vid, CALL_IN, "selected")]
+    assert asyncio.run(rungs()) == [(vid, SMS_IN, "selected")]
 
 
 # --- a rung that failed ends it, and the answer says what is left -----------------------
@@ -480,7 +437,7 @@ def _fail(vid, reason="route_unavailable"):
     return asyncio.run(go())
 
 
-def test_a_failed_rung_ends_the_verification_and_the_answer_carries_what_is_left(client):
+def test_a_failed_rung_ends_the_verification_and_the_answer_carries_what_is_left(app, client):
     """6.5 — moving on is the consumer's act, and an act needs something to act on.
 
     The gateway does not hop. What it owes instead is the remaining ladder, named in the
@@ -488,78 +445,76 @@ def test_a_failed_rung_ends_the_verification_and_the_answer_carries_what_is_left
     rather than something it must rediscover by opening a verification and reading the
     list it gets back.
     """
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
     assert _fail(vid) is True
+    app.state.modem = FakeModem()
 
     body = client.get(f"/verifications/{vid}", headers=AUTH).json()
     assert body["status"] == "failed"
     assert body["reason"] == "route_unavailable"
-    # `sms_out` rather than `sms_in` since 4.17c: it is cheaper — this gateway pays for
-    # one SMS, the subscriber pays for the other — so the dearer rung is dropped.
     assert [o["route"] for o in body["routes"]] == [SMS_OUT]
 
 
 def test_the_rung_that_failed_is_not_among_what_is_left_though_it_could_prove_itself(
-        client):
+        app, client):
     """The positive control, and the reason this guard is not the one above.
 
-    `ims_proof` holds throughout this test, so `call_in` would prove itself if asked: its
+    The modem receives throughout this test, so `sms_in` would prove itself if asked: its
     absence from the remaining ladder is because it is the rung that failed, not because
-    it could not answer. Without this, a registry that simply stopped offering `call_in`
+    it could not answer. Without this, a registry that simply stopped offering `sms_in`
     would pass the guard above while saying something else entirely.
     """
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    assert [o["route"] for o in _create(client).json()["routes"]] == [CALL_IN, SMS_OUT]
+    assert [o["route"] for o in _create(client).json()["routes"]] == [SMS_IN]
 
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
     assert _fail(vid) is True
 
     body = client.get(f"/verifications/{vid}", headers=AUTH).json()
-    assert CALL_IN not in [o["route"] for o in body["routes"]]
+    assert SMS_IN not in [o["route"] for o in body["routes"]]
 
 
-def test_what_is_left_says_what_the_person_must_do(client):
+def test_what_is_left_says_what_the_person_must_do(app, client):
     """A route named without its instruction is not an offer — same contract as creation."""
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
     _fail(vid)
+    app.state.modem = FakeModem()
 
     offers = client.get(f"/verifications/{vid}", headers=AUTH).json()["routes"]
     assert offers, "nothing was left to offer, so this guard asserted nothing"
     for offer in offers:
         assert offer["instruction"].strip(), \
             f"{offer['route']} was named with no instruction, which is not an offer"
-        if offer["route"] in (CALL_IN, SMS_IN):
-            # The two rungs on which the subscriber has to reach us: an instruction that
-            # does not carry the number is one the person cannot act on.
-            assert "+79990001122" in offer["instruction"], offer
 
 
-def test_a_verification_still_being_carried_is_offered_nothing(client):
+def test_a_verification_still_being_carried_is_offered_nothing(app, client):
     """Because a list handed over while one rung is live reads as a licence to hop, and
     the whole of 6.5 is that it is not one."""
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
 
     body = client.get(f"/verifications/{vid}", headers=AUTH).json()
     assert body["status"] == "pending"
     assert body["routes"] == []
 
 
-def test_a_confirmed_verification_is_offered_nothing(client):
+def test_a_confirmed_verification_is_offered_nothing(app, client):
     """Nothing is left to do, and a ladder under a confirmation invites a second one."""
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
 
-    async def confirm():
-        return await queries.confirm_by_inbound_call(PHONE, method=CALL_IN)
-
-    assert asyncio.run(confirm()) == vid
+    assert _text_the_code(vid) == vid
     assert client.get(f"/verifications/{vid}", headers=AUTH).json()["routes"] == []
 
 
-def test_selecting_again_on_a_verification_that_failed_is_refused_as_ended(client):
+def test_selecting_again_on_a_verification_that_failed_is_refused_as_ended(app, client):
     """The owner's decision of 19.09.2026: failure is terminal, and a fresh verification
     is what carries the next attempt.
 
@@ -567,22 +522,24 @@ def test_selecting_again_on_a_verification_that_failed_is_refused_as_ended(clien
     would send a consumer looking for a way to release it; what actually happened is that
     the verification is over, and the list it now carries is for the next one.
     """
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
     assert _fail(vid) is True
 
-    r = client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
+    r = client.post(f"/verifications/{vid}/route", json={"route": SMS_OUT}, headers=AUTH)
     assert r.status_code == 422
     assert "verification_failed" in r.text
     assert "already_selected" not in r.text
 
 
-def test_a_verification_still_open_is_still_refused_as_already_carried(client):
+def test_a_verification_still_open_is_still_refused_as_already_carried(app, client):
     """The positive control: the ending check must not swallow the hop refusal, which is
     the older and more load-bearing of the two."""
+    _only_texting(app)
     vid = _create(client).json()["id"]
-    client.post(f"/verifications/{vid}/route", json={"route": CALL_IN}, headers=AUTH)
+    client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
 
-    r = client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
+    r = client.post(f"/verifications/{vid}/route", json={"route": SMS_OUT}, headers=AUTH)
     assert r.status_code == 422
     assert "already_selected" in r.text

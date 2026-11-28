@@ -1,7 +1,7 @@
 """The door that walks the ladder: tasks 4.56 and 4.38.
 
 Until this existed, `POST /verifications/{id}/route` accepted `tg_gateway`, recorded the
-rung as `selected`, and then handled only `call_in` (shorten the window) and `sms_in` (hand
+rung as `selected`, and then handled only the rungs the subscriber acts on (`sms_in` hands
 the code back). `ladder.walk` — and through it `tg_carrier`, the half that actually sends —
 had no caller anywhere in `app/`. The person was told to expect a Telegram message, no
 message was sent, and five minutes later the verification expired with a null reason: a
@@ -18,7 +18,7 @@ Four of these fail on the implementation that is natural to write:
   setting, which doubles the time the application was promised on a slow day;
 - one that treats a gate's refusal as "nothing to do", which leaves a verification pending
   with a route claimed and nothing placed — 4.56 again, one door further in;
-- one that walks a ladder for `call_in` or `sms_in`, where the **subscriber** is the one who
+- one that walks a ladder for `sms_in`, where the **subscriber** is the one who
   acts and there is nothing for the gateway to place.
 """
 
@@ -33,7 +33,7 @@ from app.db.connection import close_db, init_db
 from app.db.migrate import run_migrations
 from app.settings_store import store
 from app.verification import tg_gateway
-from app.verification.routes import CALL_IN, FLASH_CALL, SMS_IN, TG_GATEWAY, Proof
+from app.verification.routes import FLASH_CALL, SMS_IN, TG_GATEWAY
 
 PHONE = "+79261234888"
 AUTH = {"Authorization": "Bearer token-app1"}
@@ -41,19 +41,12 @@ TOKEN = "gateway-token"
 
 
 class FakeModem:
-    caller_id_held = True
     link_in_service = True
     can_transmit = True
     can_receive = True
 
     def health_snapshot(self):
         return {"modem_detected": True}
-
-
-def _holds():
-    async def proof():
-        return Proof(holds=True)
-    return proof
 
 
 @pytest.fixture
@@ -85,7 +78,6 @@ def app():
     application = FastAPI()
     application.include_router(router)
     application.state.modem = FakeModem()
-    application.state.ims_proof = _holds()
     try:
         yield application
     finally:
@@ -629,23 +621,22 @@ def test_a_readable_rule_still_walks_after_the_refusal_is_in_place(client, vendo
     assert len(calls["sent"]) == 1
 
 
-# --- the rungs the subscriber acts on are untouched -----------------------------------
+# --- the rung the subscriber acts on is untouched --------------------------------------
 
-def test_the_inbound_rungs_place_nothing_and_are_unchanged(client, vendor):
+def test_the_inbound_rung_places_nothing_and_is_recorded(client, vendor):
     """The positive control against a door that walks a ladder for every selection. On
-    `call_in` and `sms_in` the **subscriber** acts; there is nothing for the gateway to
-    place, and contacting a vendor for one of them would be spending money on a rung
-    nobody is paying for."""
+    `sms_in` the **subscriber** acts; there is nothing for the gateway to place, and
+    contacting a vendor for it would be spending money on a rung nobody is paying for."""
     calls, _ = vendor
+    asyncio.run(store.set_many({"verification_route_order": SMS_IN}))
 
     body = _open(client)
-    r = _select(client, body["id"], route=CALL_IN)
+    r = _select(client, body["id"], route=SMS_IN)
     assert r.status_code == 200, r.text
-    assert r.json()["route"] == CALL_IN
+    assert r.json()["route"] == SMS_IN
     assert r.json()["status"] == "pending"
-    assert r.json()["code"] is None
     assert len(calls["checked"]) == 0 and len(calls["sent"]) == 0
-    assert _rungs(body["id"]) == [(CALL_IN, "selected")]
+    assert _rungs(body["id"]) == [(SMS_IN, "selected")]
 
 
 def test_the_texted_rung_still_hands_the_code_back(client, vendor):
@@ -654,7 +645,7 @@ def test_the_texted_rung_still_hands_the_code_back(client, vendor):
     calls, _ = vendor
 
     async def only_the_texted_rung():
-        # `call_in` and the Gateway out of the way, so `sms_in` is what remains.
+        # Everything else out of the way, so `sms_in` is what remains.
         await store.set_many({"verification_route_order": SMS_IN})
     asyncio.run(only_the_texted_rung())
 

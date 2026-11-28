@@ -11,8 +11,6 @@ class FakeSender:
         self.calls = []
 
     in_service = True
-    # As the real link reports it: the record, not a query.
-    caller_id_subscribed = True
 
     async def command(self, cmd, timeout=5.0):
         self.calls.append(cmd)
@@ -57,9 +55,7 @@ def test_collect_short_circuits_on_dead_modem():
     purpose."""
     sender = FakeSender({}, raise_for={"AT"})
     out = asyncio.run(_mgr(sender).collect_diagnostics())
-    # `calls` belongs with `gateway`: both are what the gateway knows about itself,
-    # and neither costs the modem a command — which is why they survive a wedged one.
-    assert [item["key"] for item in out] == ["gateway", "calls", "alive"]
+    assert [item["key"] for item in out] == ["gateway", "alive"]
     assert "error" in out[1]
     assert sender.calls == ["AT"]
 
@@ -99,11 +95,11 @@ def _sweep(**kw):
 
 
 def test_a_refusal_is_carried_as_a_refusal_with_what_the_modem_said():
-    """`AT+CIREG?` on this build. The row must not claim the firmware lacks the command
-    — only that the modem would not carry it out — and must show its words."""
-    by_key = _sweep(refuse={"AT+CIREG?": "\r\nERROR\r\n"})
-    assert by_key["ims_reg"]["outcome"] == REFUSAL
-    assert "ERROR" in by_key["ims_reg"]["raw"]
+    """`AT+QCFG="servicedomain"` on this build. The row must not claim the firmware lacks
+    the command — only that the modem would not carry it out — and must show its words."""
+    by_key = _sweep(refuse={'AT+QCFG="servicedomain"': "\r\nERROR\r\n"})
+    assert by_key["svc_domain"]["outcome"] == REFUSAL
+    assert "ERROR" in by_key["svc_domain"]["raw"]
 
 
 def test_the_sim_fault_stays_a_fault():
@@ -114,8 +110,8 @@ def test_the_sim_fault_stays_a_fault():
 
 
 def test_a_command_that_never_answered_is_a_silence():
-    by_key = _sweep(refuse={"AT+CLIP?": ""})
-    assert by_key["clip"]["outcome"] == SILENCE
+    by_key = _sweep(refuse={"AT+CEER": ""})
+    assert by_key["last_error"]["outcome"] == SILENCE
 
 
 def test_an_answered_row_is_a_value():
@@ -124,9 +120,16 @@ def test_an_answered_row_is_a_value():
     assert by_key["sim"]["parsed"] == {"state": "READY"}
 
 
-def test_the_voice_route_is_read_by_the_sweep():
-    """Task 2.2: a register read the firmware answers out of its own memory — the
-    vendor's maximum response time is 300 ms, so it is on the local budget."""
-    by_key = _sweep(responses={'AT+QCFG="ims"': '+QCFG: "ims",1,1'})
-    assert by_key["ims"]["parsed"]["config"] == "enabled compulsorily"
-    assert by_key["ims"]["parsed"]["volte"] == "VoLTE enabled"
+def test_the_sweep_and_the_init_ask_nothing_about_voice_and_write_nothing_of_it():
+    """The owner removed voice on 28.11.2026: the gateway neither watches IMS nor
+    subscribes to the caller's number, and it writes nothing about either to the module."""
+    from app.modem.at_commands import INIT_COMMANDS
+
+    sender = FakeSender({})
+    asyncio.run(_mgr(sender).collect_diagnostics())
+    asked = " ".join(sender.calls + INIT_COMMANDS)
+    assert "AT+CPIN?" in sender.calls, "the sweep did not run; this asserts nothing"
+    for word in ('"ims"', "CIREG", "CLIP"):
+        assert word not in asked, asked
+
+

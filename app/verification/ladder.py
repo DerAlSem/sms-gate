@@ -86,8 +86,8 @@ _ADVANCING = frozenset({DECLINED, REFUSED, UNCLASSIFIED, UNANSWERED, ABSENT, INC
 # rather than the exotic one.
 _TAKEN_AND_PENDING = frozenset({UNRESOLVED})
 
-# The routes on which **this gateway transmits over the modem**. `call_in` and `sms_in`
-# use the same modem and are deliberately absent: the subscriber originates those, and
+# The routes on which **this gateway transmits over the modem**. `sms_in` uses the same
+# modem and is deliberately absent: the subscriber originates it, and
 # offering someone "text us the code" is not transmitting to them.
 _MODEM_ROUTES = frozenset({SMS_OUT})
 

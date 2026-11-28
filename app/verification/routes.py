@@ -1,10 +1,10 @@
 """Which routes can carry a verification for this number, right now.
 
 The registry exists because of one property of the routes this change adds: they fail
-**silently**. An incoming call reaches this modem only while IMS is registered, and when
-IMS goes off `RING` simply stops arriving — no error, no rejected request, no log line.
+**silently**. A message the person sends reaches this modem only while its URC link is in
+service, and when that goes nothing says so to them — no error, no rejected request.
 A rung offered on that basis does not fail; it hangs, expires, and reports "expired",
-which is indistinguishable to everybody from "the person never called".
+which is indistinguishable to everybody from "the person never texted".
 
 The remedy is not a better handler but an earlier question. A rung is offered only where
 the gateway holds current evidence that it works; where it does not, the ladder starts one
@@ -41,8 +41,9 @@ logger = logging.getLogger(__name__)
 # The rungs, as values. Named here so that the reader, the chooser and the store cannot
 # disagree by a spelling. `call` is deliberately absent and retired: it named the
 # subscriber calling our SIM in one change and the vendor's flash call in another, and two
-# mechanisms under one name is how an implementer builds the wrong one.
-CALL_IN = "call_in"
+# mechanisms under one name is how an implementer builds the wrong one. `call_in`, the
+# subscriber calling our SIM, was removed by the owner's decision of 28.11.2026; the
+# word survives only in stored rows and in the migration that cleans the settings.
 SMS_IN = "sms_in"
 SMS_OUT = "sms_out"
 FLASH_CALL = "flash_call"
@@ -59,7 +60,7 @@ APP_BOT = "app_bot"
 
 # Every way out this gateway knows. The rule validates against exactly this set.
 ALL_ROUTES = frozenset({
-    CALL_IN, SMS_IN, SMS_OUT, FLASH_CALL, TG_GATEWAY, TG_USER, MAX_USER, APP_BOT,
+    SMS_IN, SMS_OUT, FLASH_CALL, TG_GATEWAY, TG_USER, MAX_USER, APP_BOT,
 })
 
 # The rungs this gateway pays a vendor for, named once so that the per-number limits, the
@@ -81,8 +82,8 @@ PAID_ROUTES = frozenset({FLASH_CALL, TG_GATEWAY})
 # a shape. The two paid rungs carry a code and nothing else, for two different reasons
 # that arrive at the same place: a flash call's whole payload is the last four digits of
 # the calling number, and `sendVerificationMessage` accepts a `code` and a `code_length`
-# with no message body at all. `call_in` and `sms_in` are the subscriber reaching us,
-# which is a code by construction.
+# with no message body at all. `sms_in` is the subscriber reaching us, which is a code
+# by construction.
 #
 # 🔴 `tg_user` is carried by SG-32, read against the contract captured in
 # `openspec/changes/reach-people-in-messengers/captures/kurigram-2.2.26.json` on the
@@ -96,7 +97,6 @@ ARBITRARY_TEXT = "arbitrary text"
 VERIFICATION_CODE = "a verification code"
 
 _CARRIES: dict[str, frozenset[str]] = {
-    CALL_IN: frozenset({VERIFICATION_CODE}),
     SMS_IN: frozenset({VERIFICATION_CODE}),
     SMS_OUT: frozenset({ARBITRARY_TEXT, VERIFICATION_CODE}),
     FLASH_CALL: frozenset({VERIFICATION_CODE}),
@@ -117,8 +117,8 @@ _CARRIES: dict[str, frozenset[str]] = {
 # refused for want of a template exactly the same way. The two paid rungs are absent
 # because there is nowhere in them to put words: `sendVerificationMessage` takes a `code`
 # and a `code_length` and no message body, and a flash call's whole payload is the last
-# four digits of the calling number. `call_in` and `sms_in` are absent because the
-# subscriber is the one who sends.
+# four digits of the calling number. `sms_in` is absent because the subscriber is the
+# one who sends.
 _NEEDS_OUR_WORDS = frozenset({SMS_OUT, TG_USER})
 
 # The same set, named for the readers outside this module that validate against it.
@@ -159,8 +159,6 @@ def carries(route: str, item: str) -> bool:
 # What the person is told to do, per rung. Addresses, never identities: "call this number"
 # is the address, and which SIM answers it is the identity.
 _INSTRUCTIONS = {
-    CALL_IN: "Call {number} from the number being verified. The call is not answered "
-             "and costs you nothing; hang-up is ours.",
     SMS_IN: "Text the code you were shown to {number} from the number being verified.",
     # No address to give and none needed: the message comes to the number being verified,
     # which the person already gave. Present all the same, because a rung with no entry
@@ -188,9 +186,9 @@ _INSTRUCTIONS = {
                 "calling number: it is the last four digits. Do not answer the call.",
 }
 
-# Rungs whose instruction has to name a number the subscriber calls or texts. A rung whose
+# Rungs whose instruction has to name a number the subscriber texts. A rung whose
 # instruction would read "reach us, we cannot say where" is not an offer.
-_NEEDS_GATEWAY_NUMBER = frozenset({CALL_IN, SMS_IN})
+_NEEDS_GATEWAY_NUMBER = frozenset({SMS_IN})
 
 
 @dataclass(frozen=True)
@@ -198,9 +196,9 @@ class Proof:
     """What a probe answers: whether the rung can work, and when that was established.
 
     `measured_at` is unix time and may be None, meaning "established by this probe, now".
-    It exists for evidence the gateway did not gather itself — the voice route's IMS
-    reading is taken by a sweep on its own schedule, and how stale such a reading may be
-    before a person is sent down a route that no longer works is a decision, not a detail.
+    It exists for evidence the gateway did not gather itself — a reading taken by a sweep
+    on its own schedule — where how stale it may be before a person is sent down a route
+    that no longer works is a decision, not a detail.
     """
 
     holds: bool
@@ -214,7 +212,7 @@ class Offer:
 
     route: str
     instruction: str
-    # The number the subscriber must dial or text, as **data** rather than only inside the
+    # The number the subscriber must text, as **data** rather than only inside the
     # sentence. `None` on every rung where there is nothing for them to reach: the gateway
     # acts, and a number there would be an address to somewhere they must not go.
     #

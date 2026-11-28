@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-09 19:34+0300\n"
+"POT-Creation-Date: 2026-11-28 15:32+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,246 +18,244 @@ msgstr ""
 "Generated-By: Babel 2.18.0\n"
 
 #: app/admin/settings_layout.py:33
-msgid "Subscriber's call to our number"
-msgstr ""
-
-#: app/admin/settings_layout.py:34
 msgid "Subscriber's SMS to our number"
 msgstr ""
 
-#: app/admin/settings_layout.py:35
+#: app/admin/settings_layout.py:34
 msgid "SMS carrying the code"
 msgstr ""
 
-#: app/admin/settings_layout.py:36
+#: app/admin/settings_layout.py:35
 msgid "Flash call (uCaller)"
 msgstr ""
 
-#: app/admin/settings_layout.py:37
+#: app/admin/settings_layout.py:36
 msgid "Telegram Gateway"
 msgstr ""
 
-#: app/admin/settings_layout.py:38 app/admin/templates/settings.html:113
+#: app/admin/settings_layout.py:37 app/admin/templates/settings.html:113
 msgid "Telegram account"
 msgstr ""
 
-#: app/admin/settings_layout.py:39
+#: app/admin/settings_layout.py:38
 msgid "MAX account"
 msgstr ""
 
-#: app/admin/settings_layout.py:40
+#: app/admin/settings_layout.py:39
 msgid "Application's bot"
 msgstr ""
 
-#: app/admin/settings_layout.py:69
+#: app/admin/settings_layout.py:68
 msgid "Modem and sending"
 msgstr ""
 
-#: app/admin/settings_layout.py:70
+#: app/admin/settings_layout.py:69
 msgid "Max parts per multipart SMS"
 msgstr ""
 
-#: app/admin/settings_layout.py:71
+#: app/admin/settings_layout.py:70
 msgid ""
 "How many parts one SMS may be split into. Longer text is refused before "
 "sending, rather than sent cut short."
 msgstr ""
 
-#: app/admin/settings_layout.py:73
+#: app/admin/settings_layout.py:72
 msgid "Retry delays for a failed send"
 msgstr ""
 
-#: app/admin/settings_layout.py:74
+#: app/admin/settings_layout.py:73
 msgid ""
 "How many seconds to wait before each retry after a transient send "
 "failure. As many delays as retries. None at all means one attempt only, "
 "no retry."
 msgstr ""
 
-#: app/admin/settings_layout.py:77
+#: app/admin/settings_layout.py:76
 msgid "Auto-recover the modem"
 msgstr ""
 
-#: app/admin/settings_layout.py:78
+#: app/admin/settings_layout.py:77
 msgid "Automatically recover the modem when it loses network registration."
 msgstr ""
 
-#: app/admin/settings_layout.py:79
+#: app/admin/settings_layout.py:78
 msgid "Recover on repeated send failures too"
 msgstr ""
 
-#: app/admin/settings_layout.py:80
+#: app/admin/settings_layout.py:79
 msgid ""
 "Also treat repeated send failures as a reason to recover the modem. Off "
 "means only lost registration triggers recovery."
 msgstr ""
 
-#: app/admin/settings_layout.py:82
+#: app/admin/settings_layout.py:81
 msgid "Default country for phone numbers"
 msgstr ""
 
-#: app/admin/settings_layout.py:83
+#: app/admin/settings_layout.py:82
 msgid "ISO country code used to validate phone numbers, e.g. RU, US, GB."
 msgstr ""
 
-#: app/admin/settings_layout.py:84
+#: app/admin/settings_layout.py:83
 msgid "Give up waiting for delivery after"
 msgstr ""
 
-#: app/admin/settings_layout.py:85
+#: app/admin/settings_layout.py:84
 msgid "Seconds after which a message stuck as \"sent\" is marked \"expired\"."
 msgstr ""
 
-#: app/admin/settings_layout.py:86
+#: app/admin/settings_layout.py:85
 msgid "Block a number after this many failures"
 msgstr ""
 
-#: app/admin/settings_layout.py:87
+#: app/admin/settings_layout.py:86
 msgid "How many permanent failures in a row before a number is blocked."
 msgstr ""
 
-#: app/admin/settings_layout.py:89
+#: app/admin/settings_layout.py:88
 msgid "Telegram alerts"
 msgstr ""
 
-#: app/admin/settings_layout.py:90
+#: app/admin/settings_layout.py:89
 msgid "Telegram bot token"
 msgstr ""
 
-#: app/admin/settings_layout.py:91
+#: app/admin/settings_layout.py:90
 msgid ""
 "The alerting bot's own API token. Blank disables Telegram alerting "
 "entirely."
 msgstr ""
 
-#: app/admin/settings_layout.py:93
+#: app/admin/settings_layout.py:92
 msgid "Where alerts go — the Telegram chat"
 msgstr ""
 
-#: app/admin/settings_layout.py:94
+#: app/admin/settings_layout.py:93
 msgid "The chat id alerts are sent to."
 msgstr ""
 
-#: app/admin/settings_layout.py:95
+#: app/admin/settings_layout.py:94
 msgid "Name shown in notifications"
 msgstr ""
 
-#: app/admin/settings_layout.py:96
+#: app/admin/settings_layout.py:95
 msgid ""
 "Label shown in every notification, so alerts from several gateways can be"
 " told apart. Blank uses the server's hostname."
 msgstr ""
 
-#: app/admin/settings_layout.py:98
+#: app/admin/settings_layout.py:97
 msgid "Notify on system errors"
 msgstr ""
 
-#: app/admin/settings_layout.py:99
+#: app/admin/settings_layout.py:98
 msgid "Send crashes and exceptions (error-level log records) to Telegram."
 msgstr ""
 
-#: app/admin/settings_layout.py:100
+#: app/admin/settings_layout.py:99
 msgid "Notify when a send fails"
 msgstr ""
 
-#: app/admin/settings_layout.py:101
+#: app/admin/settings_layout.py:100
 msgid "Notify when an outbound SMS fails to send."
 msgstr ""
 
-#: app/admin/settings_layout.py:102
+#: app/admin/settings_layout.py:101
 msgid "Notify on delivery failure"
 msgstr ""
 
-#: app/admin/settings_layout.py:103
+#: app/admin/settings_layout.py:102
 msgid "Notify on a delivery failure, or when a number is blacklisted."
 msgstr ""
 
-#: app/admin/settings_layout.py:104
+#: app/admin/settings_layout.py:103
 msgid "Notify on an unmatched delivery report"
 msgstr ""
 
-#: app/admin/settings_layout.py:105
+#: app/admin/settings_layout.py:104
 msgid ""
 "Notify when a delivery report could not be matched to any message. The "
 "report itself is recorded either way."
 msgstr ""
 
-#: app/admin/settings_layout.py:107
+#: app/admin/settings_layout.py:106
 msgid "Notify on every inbound SMS"
 msgstr ""
 
-#: app/admin/settings_layout.py:108
+#: app/admin/settings_layout.py:107
 msgid "Notify on every inbound SMS received. Can be noisy on a busy gateway."
 msgstr ""
 
-#: app/admin/settings_layout.py:109
+#: app/admin/settings_layout.py:108
 msgid "Notify when an inbound webhook fails"
 msgstr ""
 
-#: app/admin/settings_layout.py:110
+#: app/admin/settings_layout.py:109
 msgid ""
 "Notify when delivering an inbound SMS to the application's webhook fails "
 "— otherwise the drop is silent."
 msgstr ""
 
-#: app/admin/settings_layout.py:112
+#: app/admin/settings_layout.py:111
 msgid "Notify when a route is refused"
 msgstr ""
 
-#: app/admin/settings_layout.py:113
+#: app/admin/settings_layout.py:112
 msgid "Notify when a route is refused, unreadable, or cannot be attempted at all."
 msgstr ""
 
-#: app/admin/settings_layout.py:115
+#: app/admin/settings_layout.py:114
 msgid "Allow replying to alerts to send an SMS"
 msgstr ""
 
-#: app/admin/settings_layout.py:116
+#: app/admin/settings_layout.py:115
 msgid ""
 "Reply to a notification in Telegram to send an SMS back. Takes effect "
 "after a restart."
 msgstr ""
 
-#: app/admin/settings_layout.py:119
+#: app/admin/settings_layout.py:118
 msgid "Number verification"
 msgstr ""
 
-#: app/admin/settings_layout.py:120
+#: app/admin/settings_layout.py:119
 msgid "Order of verification rungs"
 msgstr ""
 
-#: app/admin/settings_layout.py:121
+#: app/admin/settings_layout.py:120
 msgid ""
 "Rungs are tried top to bottom, cheapest first. A rung nothing can prove "
 "is never offered, wherever it stands."
 msgstr ""
 
-#: app/admin/settings_layout.py:123
-msgid "The gateway's own phone number"
+#: app/admin/settings_layout.py:122
+msgid "Rungs an application is denied"
 msgstr ""
 
-#: app/admin/settings_layout.py:124
+#: app/admin/settings_layout.py:123
+#, python-brace-format
 msgid ""
-"The number a subscriber must call or text. Blank means the rungs that "
-"need it are never offered."
+"JSON: per application, the rungs it is never offered and never walked "
+"down to, e.g. {\"gmp_app\": [\"tg_user\", \"tg_gateway\"]}. Blank denies "
+"nothing."
 msgstr ""
 
 #: app/admin/settings_layout.py:126
-msgid "How long a verification stays open"
+msgid "The gateway's own phone number"
 msgstr ""
 
 #: app/admin/settings_layout.py:127
-msgid "Seconds before an open verification expires."
-msgstr ""
-
-#: app/admin/settings_layout.py:128
-msgid "How long the call-in rung stays open"
+msgid ""
+"The number a subscriber must text. Blank means the rung that needs it is "
+"never offered."
 msgstr ""
 
 #: app/admin/settings_layout.py:129
-msgid ""
-"Seconds a call_in verification stays open; capped by how long the "
-"verification itself stays open, above."
+msgid "How long a verification stays open"
+msgstr ""
+
+#: app/admin/settings_layout.py:130
+msgid "Seconds before an open verification expires."
 msgstr ""
 
 #: app/admin/settings_layout.py:131
@@ -876,7 +874,7 @@ msgstr ""
 msgid "No brands are set up — that is done in Settings, section Vendors."
 msgstr ""
 
-#: app/admin/templates/app_detail.html:110 app/admin/templates/base.html:103
+#: app/admin/templates/app_detail.html:110 app/admin/templates/base.html:110
 #: app/admin/templates/settings.html:3
 msgid "Settings"
 msgstr ""
@@ -993,35 +991,35 @@ msgstr ""
 msgid "Records of deleted applications remain"
 msgstr ""
 
-#: app/admin/templates/base.html:94
+#: app/admin/templates/base.html:101
 msgid "SMS"
 msgstr ""
 
-#: app/admin/templates/base.html:98
+#: app/admin/templates/base.html:105
 msgid "Verifications"
 msgstr ""
 
-#: app/admin/templates/base.html:99
+#: app/admin/templates/base.html:106
 msgid "Blacklist"
 msgstr ""
 
-#: app/admin/templates/base.html:100
+#: app/admin/templates/base.html:107
 msgid "Prefixes"
 msgstr ""
 
-#: app/admin/templates/base.html:101
+#: app/admin/templates/base.html:108
 msgid "Statistics"
 msgstr ""
 
-#: app/admin/templates/base.html:102 app/admin/templates/settings.html:55
+#: app/admin/templates/base.html:109 app/admin/templates/settings.html:55
 msgid "Apps"
 msgstr ""
 
-#: app/admin/templates/base.html:104
+#: app/admin/templates/base.html:111
 msgid "Modem"
 msgstr ""
 
-#: app/admin/templates/base.html:116
+#: app/admin/templates/base.html:123
 msgid ""
 "Modem not detected — nothing can be sent or received. Messages are being "
 "held."
@@ -1220,6 +1218,14 @@ msgstr ""
 
 #: app/admin/templates/modem.html:10
 msgid "Raw"
+msgstr ""
+
+#: app/admin/templates/modem.html:28
+msgid "the modem refused the command"
+msgstr ""
+
+#: app/admin/templates/modem.html:30
+msgid "nothing was measured"
 msgstr ""
 
 #: app/admin/templates/ranges.html:4

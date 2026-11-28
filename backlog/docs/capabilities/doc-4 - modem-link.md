@@ -3,7 +3,7 @@ id: doc-4
 title: modem-link
 type: specification
 created_date: '2026-09-25T11:58:00Z'
-updated_date: '2026-11-28T10:47:12Z'
+updated_date: '2026-11-28T12:31:31Z'
 ---
 # modem-link Specification
 
@@ -424,10 +424,9 @@ This is the same axis one level finer, for the read-only sweep: a row that was r
 row that timed out are today both an `error` string, and by the time they reach anything
 that could tell them apart the modem's own words have been normalised away.
 
-The distinction is not academic here. On this build `AT+CIREG?` and
-`AT+QCFG="servicedomain"` are refused always, and `AT+CLIP?` has never answered — at two
-seconds or at eight. Neither says anything about the value asked for, and reading the first
-of them as "no IMS" produced a standing verdict that this module had no voice path at all.
+The distinction is not academic here. On this build `AT+QCFG="servicedomain"` is refused
+always. That says nothing about the value asked for, and reading a refusal as a value once
+produced a standing verdict about this module that was false.
 
 **A refusal is what the modem did, not why.** `ERROR` means the modem would not carry out
 the command; it does not by itself mean the command is absent from the firmware's

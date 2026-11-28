@@ -30,7 +30,7 @@ from app.db.migrate import run_migrations
 from app.settings_store import store
 from app.verification import tg_gateway, ucaller
 from app.verification.routes import (
-    CALL_IN, FLASH_CALL, Proof, SMS_IN, SMS_OUT, TG_GATEWAY,
+    FLASH_CALL, SMS_IN, SMS_OUT, TG_GATEWAY,
 )
 
 PHONE = "+79261234888"
@@ -39,19 +39,12 @@ TOKEN = "gateway-token"
 
 
 class FakeModem:
-    caller_id_held = True
     link_in_service = True
     can_transmit = True
     can_receive = True
 
     def health_snapshot(self):
         return {"modem_detected": True}
-
-
-def _holds():
-    async def proof():
-        return Proof(holds=True)
-    return proof
 
 
 @pytest.fixture
@@ -76,7 +69,6 @@ def app():
     application = FastAPI()
     application.include_router(router)
     application.state.modem = FakeModem()
-    application.state.ims_proof = _holds()
     try:
         yield application
     finally:
@@ -468,7 +460,7 @@ def test_the_two_spellings_are_offered_the_same_ladder(client):
 MSISDN = "+79990001122"
 
 
-def test_the_rungs_that_ask_the_person_to_reach_us_hand_over_the_number_as_data(client):
+def test_the_rungs_that_ask_the_person_to_reach_us_hand_over_the_number_as_data(app, client):
     """🔴 Task 3.4, the owner's decision of 22.09.2026.
 
     `instruction` is English and it is not ours to translate — `docs/i18n.md` covers the
@@ -481,9 +473,12 @@ def test_the_rungs_that_ask_the_person_to_reach_us_hand_over_the_number_as_data(
     The remedy is a field. The estate holds the number as configuration and can hand it over
     as data, leaving the wording to the application that owns the screen.
     """
+    # Nothing cheaper may prove itself, or the rung the subscriber texts is dropped.
+    app.state.modem.can_transmit = False
+    asyncio.run(store.set_many({"verification_route_order": SMS_IN}))
     offers = {o["route"]: o for o in _open(client)["routes"]}
-    asking = {r for r in offers if r in {CALL_IN, SMS_IN}}
-    assert asking, "neither inbound rung was offered; this asserts nothing as written"
+    asking = {r for r in offers if r == SMS_IN}
+    assert asking, "the inbound rung was not offered; this asserts nothing as written"
 
     for route in asking:
         assert offers[route]["number"] == MSISDN, (
@@ -508,8 +503,6 @@ def test_the_sentence_is_unchanged_by_the_field_existing(client):
     """A consumer reading only `instruction` sees exactly what it saw before."""
     offers = {o["route"]: o for o in _open(client)["routes"]}
     assert offers[FLASH_CALL]["instruction"].startswith("Wait for a call")
-    if CALL_IN in offers:
-        assert offers[CALL_IN]["instruction"].startswith(f"Call {MSISDN} from")
 
 
 def test_the_field_is_additive_and_not_merely_new():

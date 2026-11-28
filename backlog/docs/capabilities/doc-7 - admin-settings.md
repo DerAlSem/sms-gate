@@ -2,8 +2,8 @@
 id: doc-7
 title: admin-settings
 type: specification
-created_date: '2026-09-26 05:59'
-updated_date: '2026-09-26 18:16'
+created_date: '2026-09-26T05:59:00Z'
+updated_date: '2026-11-28T12:31:31Z'
 ---
 # admin-settings Specification
 
@@ -150,7 +150,7 @@ refused at the field; empty parts between commas SHALL be ignored, and a blank v
 
 #### Scenario: A misspelt rung is refused
 
-- **WHEN** the owner saves `verification_route_order` as `call_in,sms_outt`
+- **WHEN** the owner saves `verification_route_order` as `sms_in,sms_outt`
 - **THEN** nothing is stored and the field names `sms_outt` as unknown
 
 ### Requirement: Retry delays and inbound routes are rows
