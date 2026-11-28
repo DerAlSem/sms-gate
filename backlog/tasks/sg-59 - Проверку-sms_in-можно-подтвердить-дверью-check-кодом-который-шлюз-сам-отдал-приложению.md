@@ -3,9 +3,11 @@ id: SG-59
 title: >-
   Проверку sms_in можно подтвердить дверью /check кодом, который шлюз сам отдал
   приложению
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@task/proof-age'
 created_date: '2026-11-28T12:30:02Z'
+updated_date: '2026-11-28T13:01:30Z'
 labels: []
 dependencies: []
 priority: high
@@ -28,3 +30,9 @@ ordinal: 59000
 - [ ] #1 Владелец решил: /check на sms_in отказывает или контракт прямо запрещает приложению это делать
 - [ ] #2 Решение описано в doc-17 и docs/verification-api.md и, если это отказ, под тестом
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+28.11, взята в работу. EN-контракт уже запрещает: «On sms_in … you never call this door»; RU перечисляет для /check только tg_gateway, flash_call, sms_out. Предложено: дверь отвечает 422 not_checkable, попытка не тратится, статус остаётся pending; ждёт решения владельца (AC 1). Пользуется ли этим приложение на проде — не проверено.
+<!-- SECTION:NOTES:END -->
