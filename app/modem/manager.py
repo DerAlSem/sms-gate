@@ -1632,9 +1632,7 @@ class ModemManager:
         if not open_rows:
             return
         for row in open_rows:
-            registry = self._verification_registry()
-            offered = {o.route for o in await registry.offer(row["phone"])}
-            if row["route"] in offered:
+            if await self._verification_registry().holds(row["route"], row["phone"]):
                 continue
             if await queries.fail_verification(
                 row["id"],

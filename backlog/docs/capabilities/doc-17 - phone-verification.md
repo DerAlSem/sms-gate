@@ -3,7 +3,7 @@ id: doc-17
 title: phone-verification
 type: specification
 created_date: '2026-11-28T10:50:28Z'
-updated_date: '2026-11-28T13:03:09Z'
+updated_date: '2026-11-28T13:12:27Z'
 ---
 # phone-verification Specification
 
@@ -1257,9 +1257,9 @@ names drift apart silently, and this one drifts into money.
 The reason the sweep writes names the route and the precondition it lost
 (`the sms_in route lost the precondition it was offered on`). It does not name an outage.
 
-⚠️ **Known gap (SG-58).** The sweep re-proves through the offer, which leaves `sms_in` out
-whenever an earlier rung proves itself. An open `sms_in` verification therefore also ends when
-the modem regains transmission, or a vendor credential appears, while reception never failed.
+The sweep SHALL ask the selected rung's own precondition and nothing else. It is not an offer:
+that `sms_in` is left out of an offer whenever an earlier rung proves itself is a matter of
+price, so a cheaper rung coming back SHALL NOT end an open verification.
 
 Every writer of a verification's terminal state SHALL notify, on this path as on expiry.
 Messages that arrive while the link is down accumulate in modem memory and are reconciled by a
@@ -1270,6 +1270,10 @@ scan when it returns.
 #### Scenario: The route dies under an open verification the subscriber has yet to act on
 - **WHEN** an open `sms_in` verification's route loses the precondition it was offered on
 - **THEN** the verification ends with that reason and the application is notified, rather than expiring silently
+
+#### Scenario: A cheaper rung comes back under an open verification
+- **WHEN** the modem regains transmission while an `sms_in` verification is open and reception never failed
+- **THEN** the verification stays open
 
 #### Scenario: A credential is withdrawn while a paid rung is in flight
 - **WHEN** the credential behind an already-selected `tg_gateway` or `flash_call` verification is changed or cleared

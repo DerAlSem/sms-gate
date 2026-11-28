@@ -293,6 +293,15 @@ class Registry:
                                     number=self._number_for(name)))
         return self._drop_paid_rung_if_anything_cheaper_proved_itself(offers)
 
+    async def holds(self, route: str, phone: str) -> bool:
+        """Whether this one rung can still prove itself for `phone`.
+
+        Not an offer: only this rung is asked, so what the others would cost does not
+        come into it. A verification already open on `sms_in` stays good when a cheaper
+        rung comes back.
+        """
+        return bool(await self.offer(phone, without=set(self._order) - {route}))
+
     def _drop_paid_rung_if_anything_cheaper_proved_itself(
         self, offers: list[Offer],
     ) -> list[Offer]:

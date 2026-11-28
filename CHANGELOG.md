@@ -6,6 +6,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- An open `sms_in` verification is no longer ended when a cheaper rung starts working during
+  its window. The sweep asks that rung's own precondition: reception and the gateway's number.
 - `POST /verifications/{id}/check` no longer confirms an open `sms_in` verification. The
   application is handed that code to display, so accepting it back proved the number with
   nothing having arrived from it. It now answers `422 not_checkable` and spends no attempt.

@@ -405,29 +405,47 @@ def test_an_open_verification_whose_route_died_is_ended_by_the_sweep(pushed, mon
     assert [(p["verification_id"], p["status"]) for p in pushed] == [(vid, "failed")]
 
 
-def test_a_verification_whose_route_still_holds_is_left_alone(pushed, monkeypatch):
-    """The positive control. A sweep that ends everything has not detected anything."""
+def _swept(*, sender_up, reader_up, number=None):
+    """One sweep over an open `sms_in` verification, and what it left behind."""
     import app.modem.manager as manager_mod
 
-    class LiveRoute:
-        in_service = True
-
-    # The state `sms_in` is offered in: the modem receives and cannot transmit. With the
-    # sender back, `sms_out` proves itself, the offer drops `sms_in` as dearer, and the
-    # sweep ends the verification — SG-58.
-    class DownRoute:
-        in_service = False
+    class Link:
+        def __init__(self, in_service):
+            self.in_service = in_service
 
     async def body():
         m = manager_mod.ModemManager("/dev/null", "/dev/null")
-        m._sender = DownRoute()
-        m._reader_link = LiveRoute()
+        m._sender = Link(sender_up)
+        m._reader_link = Link(reader_up)
         vid = await _open(SMS_IN)
+        if number is not None:
+            await store.set_many({"gateway_msisdn": number})
         await m.verification_step()
-        return (await queries.get_verification(vid, "app1"))["status"]
+        row = await queries.get_verification(vid, "app1")
+        return row["status"], row["reason"]
 
-    assert _run(body) == "pending"
+    return _run(body)
+
+
+@pytest.mark.parametrize("sender_up", [False, True])
+def test_a_verification_whose_route_still_holds_is_left_alone(pushed, sender_up):
+    """The positive control. A sweep that ends everything has not detected anything.
+
+    With the sender up as well: `sms_out` then proves itself, and an offer made now would
+    leave `sms_in` out as the dearer rung. That is a matter of price for the next person
+    asking, not a reason to end a verification whose message can still arrive."""
+    status, _ = _swept(sender_up=sender_up, reader_up=True)
+    assert status == "pending"
     assert pushed == []
+
+
+@pytest.mark.parametrize("lost", [{"reader_up": False}, {"reader_up": True, "number": ""}])
+def test_a_cheaper_rung_does_not_keep_a_dead_one_open(pushed, lost):
+    """Reception gone, or no number left to text: ended and named, sender or no sender."""
+    status, reason = _swept(sender_up=True, **lost)
+    assert status == "failed"
+    assert "sms_in" in reason, reason
+    assert [p["status"] for p in pushed] == ["failed"]
 
 
 def test_a_verification_left_open_on_a_retired_rung_is_ended_with_a_reason(pushed):
