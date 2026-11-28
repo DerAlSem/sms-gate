@@ -1,3 +1,12 @@
+---
+id: doc-13
+title: outbound-reachability
+type: specification
+created_date: '2026-11-28T10:41:17Z'
+updated_date: '2026-11-28T10:41:37Z'
+---
+# outbound-reachability Specification
+
 ## Purpose
 
 The gateway reaching the outside services it depends on, over whichever uplink is carrying
@@ -5,7 +14,11 @@ traffic. Which route is tried in what order, which vendors the far-end relay is 
 carry, how that relay is proved alive while the ordinary route still works, and what happens
 to a message no route could carry.
 
-## ADDED Requirements
+One deviation is known: `app/verification/tg_gateway.py` still holds
+`gatewayapi.telegram.org` as its `BASE_URL` constant, so that rung does not go through the
+relay. SG-54 owns wiring it.
+
+## Requirements
 
 ### Requirement: Every call to a vendor the backup uplink cannot reach goes through the relay first
 
@@ -107,9 +120,9 @@ Observed three times on 19 and 20 August 2026: `no alert credentials; would have
 then the whole text of an alert nobody received. Nothing retried, nothing was held, and the
 sender reported success to the unit that called it.
 
-This is the same class as the failures this gateway's alerting was built to survive, and it
-is worse than all of them, because the mechanism that would report it is the mechanism that
-is broken. The report therefore SHALL go somewhere reachable without credentials — a failed
+This is the same class as the failures this gateway's alerting was built to survive, and it is
+worse than all of them, because the mechanism that would report it is the mechanism that is
+broken. The report therefore SHALL go somewhere reachable without credentials — a failed
 unit state, a non-zero exit, a file the operator's checks already read.
 
 #### Scenario: Credentials are missing

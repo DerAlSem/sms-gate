@@ -3,8 +3,8 @@ id: SG-7
 title: verify-by-inbound-contact
 status: Backlog
 assignee: []
-created_date: 2026-09-25 11:59
-updated_date: '2026-11-05T18:52:00Z'
+created_date: '2026-09-25T11:59:00Z'
+updated_date: '2026-11-28T10:41:54Z'
 due_date: '2026-12-05'
 labels:
   - migrated
@@ -1131,4 +1131,6 @@ https://claude.ai/code/artifact/8db0c383-4029-4220-8be9-653fa8e23c26
 целиком.
 
 05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
+
+28.11, из архивируемой SG-26 (дубль этой задачи): код ветки worktree-verify-by-inbound-contact (f22283e..6f7577f) лежит в master, ворктри нет. Ступень call_in на проде работать не может: ims_proof читается в app/api/router.py и app/modem/manager.py через getattr и в app/ нигде не присваивается, задают его только тесты. Голос отложен владельцем 05.11 (SG-27). Полный хендофф — в SG-26.
 <!-- SECTION:NOTES:END -->
