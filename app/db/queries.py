@@ -3,7 +3,7 @@ from typing import Any
 import aiosqlite
 from app import periods
 from app.db.connection import get_db
-from app.verification.routes import PAID_ROUTES
+from app.verification.routes import PAID_ROUTES, SMS_IN
 
 # The paid rungs, read from the one place that names them rather than spelled again here.
 # Sorted so the SQL below is stable between runs, and expanded into placeholders so that
@@ -1470,7 +1470,7 @@ async def check_verification(
     """Answer whether `code` is this verification's, and say what happened.
 
     One of: `confirmed`, `wrong_code`, `already_confirmed`, `expired`, `no_attempts_left`,
-    `not_found`. A bare no is not an answer — the caller is a barrier with a person
+    `not_checkable`, `not_found`. A bare no is not an answer — the caller is a barrier with a person
     standing at it, and "expired" and "wrong" mean different things to them.
 
     `max_attempts` is required rather than defaulted on purpose. It is a setting, this
@@ -1481,15 +1481,20 @@ async def check_verification(
     the rows they changed. Reading the state and writing it back loses the race that
     actually happens: a person double-taps Confirm, and both reads see a pending
     verification with attempts to spare.
+
+    An open `sms_in` verification is neither confirmed nor charged an attempt here
+    (`not_checkable`): its application is handed the code to show, so that code coming
+    back from it proves nothing about the number. Both updates say so themselves —
+    `IS NOT`, because a verification with no route yet holds NULL.
     """
     db = await get_db()
     limit = int(max_attempts)
     cursor = await db.execute(
         "UPDATE verifications SET status = 'confirmed', "
         "       confirmed_at = CURRENT_TIMESTAMP, confirmed_by = 'check', code = NULL "
-        " WHERE id = ? AND app_id = ? AND status = 'pending' "
+        " WHERE id = ? AND app_id = ? AND status = 'pending' AND route IS NOT ? "
         "   AND expires_at > CURRENT_TIMESTAMP AND attempts < ? AND code = ?",
-        (verification_id, app_id, limit, code),
+        (verification_id, app_id, SMS_IN, limit, code),
     )
     await db.commit()
     if cursor.rowcount == 1:
@@ -1499,9 +1504,9 @@ async def check_verification(
     # code costs one and a code offered to something already finished costs nothing.
     cursor = await db.execute(
         "UPDATE verifications SET attempts = attempts + 1 "
-        " WHERE id = ? AND app_id = ? AND status = 'pending' "
+        " WHERE id = ? AND app_id = ? AND status = 'pending' AND route IS NOT ? "
         "   AND expires_at > CURRENT_TIMESTAMP AND attempts < ?",
-        (verification_id, app_id, limit),
+        (verification_id, app_id, SMS_IN, limit),
     )
     await db.commit()
     spent = cursor.rowcount == 1
@@ -1543,6 +1548,8 @@ async def check_verification(
     # attempts is over for the reason the person can see on their own screen.
     if await _is_past_its_deadline(verification_id):
         return "expired"
+    if row["route"] == SMS_IN:
+        return "not_checkable"
     return "no_attempts_left"
 
 

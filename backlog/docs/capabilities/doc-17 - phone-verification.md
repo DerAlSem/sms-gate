@@ -3,7 +3,7 @@ id: doc-17
 title: phone-verification
 type: specification
 created_date: '2026-11-28T10:50:28Z'
-updated_date: '2026-11-28T13:01:03Z'
+updated_date: '2026-11-28T13:03:09Z'
 ---
 # phone-verification Specification
 
@@ -278,6 +278,12 @@ free to drift:
   per-number limits. Every minute a verification stays open is a minute in which the person
   asks again, and asking again is what walks into that block.
 
+An open verification carried by `sms_in` SHALL NOT be confirmed at this door, and SHALL NOT
+be charged an attempt there: it answers `422 not_checkable` and the verification stays open
+for the arriving message. Its application is handed the code to display, so that code coming
+back from the application is no event from the number. Once ended, it is answered with its
+ordinary outcome.
+
 Where a route's vendor holds its own expiry, the gateway SHALL set it from the verification's
 remaining lifetime rather than from a constant of its own. On `tg_gateway` that is `ttl`, whose
 supported range is 30 to 3600 seconds, so five minutes sits inside it; setting it to anything
@@ -299,6 +305,10 @@ double-taps `Confirm` as a matter of course.
 #### Scenario: The right code
 - **WHEN** the code the person read from the calling number is checked
 - **THEN** the verification is confirmed, and the time of confirmation is recorded
+
+#### Scenario: The application sends back the code it was shown
+- **WHEN** the right code is checked on an open `sms_in` verification
+- **THEN** the answer is `422 not_checkable`, no attempt is spent and the verification stays open
 
 #### Scenario: The same code checked twice
 - **WHEN** a confirmed verification is checked again with the same code

@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db import queries
-from app.db.connection import close_db, init_db
+from app.db.connection import close_db, get_db, init_db
 from app.db.migrate import run_migrations
 from app.settings_store import store
 from app.verification.routes import SMS_IN, SMS_OUT, TG_GATEWAY
@@ -543,3 +543,66 @@ def test_a_verification_still_open_is_still_refused_as_already_carried(app, clie
     r = client.post(f"/verifications/{vid}/route", json={"route": SMS_OUT}, headers=AUTH)
     assert r.status_code == 422
     assert "already_selected" in r.text
+
+
+# --- the check door is not a way round the arriving message -----------------------------
+
+def _open_texting(app, client):
+    _only_texting(app)
+    vid = _create(client).json()["id"]
+    r = client.post(f"/verifications/{vid}/route", json={"route": SMS_IN}, headers=AUTH)
+    assert r.status_code == 200, r.text
+    return vid, r.json()["code"]
+
+
+def _check(client, vid, code):
+    return client.post(f"/verifications/{vid}/check", json={"code": code}, headers=AUTH)
+
+
+def _status_of(client, vid):
+    return client.get(f"/verifications/{vid}", headers=AUTH).json()
+
+
+def test_the_code_handed_to_the_application_confirms_nothing_at_the_check_door(app, client):
+    """On `sms_in` the application is given the code to show it. Accepted back here, it
+    would prove the number with nothing ever having come from it."""
+    vid, code = _open_texting(app, client)
+    r = _check(client, vid, code)
+    assert r.status_code == 422, r.text
+    detail = r.json()["detail"]
+    assert (detail["error"], detail["route"]) == ("not_checkable", SMS_IN)
+    assert _status_of(client, vid)["status"] == "pending"
+
+
+def test_a_refused_check_spends_no_attempt_and_the_message_still_confirms(app, client):
+    vid, code = _open_texting(app, client)
+    wrong = "0000" if code != "0000" else "1111"
+    for _ in range(store.verification_max_attempts + 1):
+        assert _check(client, vid, wrong).status_code == 422
+    assert _status_of(client, vid)["attempts"] == 0
+    _text_the_code(vid)
+    body = _status_of(client, vid)
+    assert (body["status"], body["method"]) == ("confirmed", SMS_IN)
+
+
+def test_a_confirmed_arriving_message_is_still_answered_at_the_check_door(app, client):
+    """The refusal is about confirming. A finished verification is reported as finished."""
+    vid, code = _open_texting(app, client)
+    _text_the_code(vid)
+    r = _check(client, vid, code)
+    assert (r.status_code, r.json()["outcome"]) == (200, "already_confirmed")
+
+
+def test_an_expired_arriving_event_verification_is_answered_as_expired(app, client):
+    """Past its deadline and not yet swept: the deadline is the word, not the route."""
+    vid, code = _open_texting(app, client)
+
+    async def overdue():
+        db = await get_db()
+        await db.execute("UPDATE verifications SET expires_at = "
+                         "datetime('now', '-1 seconds') WHERE id = ?", (vid,))
+        await db.commit()
+
+    asyncio.run(overdue())
+    r = _check(client, vid, code)
+    assert (r.status_code, r.json()["outcome"]) == (200, "expired")

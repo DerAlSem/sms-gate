@@ -187,7 +187,15 @@ anywhere yourself.
 
 Only for the routes where the person reads a code and types it back into **your**
 application. On `sms_in` the person acts on the network instead and you never call this
-door.
+door: the code was handed to you to display, so receiving it back from you proves nothing.
+While such a verification is open the answer is `422`, no attempt is spent and the
+verification stays `pending`:
+
+```json
+{ "detail": { "error": "not_checkable", "route": "sms_in", "message": "…" } }
+```
+
+Once it has ended the door answers with the ordinary `outcome` below.
 
 ```http
 POST /verifications/9/check

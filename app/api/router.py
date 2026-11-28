@@ -414,6 +414,13 @@ async def check_verification(
     )
     if outcome == "not_found":
         raise HTTPException(status_code=404, detail="Verification not found")
+    if outcome == "not_checkable":
+        raise HTTPException(
+            status_code=422,
+            detail={"error": outcome, "route": SMS_IN,
+                    "message": "this verification is confirmed by a message arriving from "
+                               "the number being verified; poll its status"},
+        )
     row = await queries.get_verification(verification_id, app_id)
     return VerificationCheckResponse(
         id=verification_id, status=row["status"], outcome=outcome,

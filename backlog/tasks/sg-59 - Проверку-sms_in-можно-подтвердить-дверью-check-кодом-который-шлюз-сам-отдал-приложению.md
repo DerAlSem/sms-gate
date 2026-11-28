@@ -3,11 +3,11 @@ id: SG-59
 title: >-
   Проверку sms_in можно подтвердить дверью /check кодом, который шлюз сам отдал
   приложению
-status: In Progress
+status: Done
 assignee:
   - '@task/proof-age'
 created_date: '2026-11-28T12:30:02Z'
-updated_date: '2026-11-28T13:01:30Z'
+updated_date: '2026-11-28T13:05:15Z'
 labels: []
 dependencies: []
 priority: high
@@ -27,12 +27,24 @@ ordinal: 59000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Владелец решил: /check на sms_in отказывает или контракт прямо запрещает приложению это делать
-- [ ] #2 Решение описано в doc-17 и docs/verification-api.md и, если это отказ, под тестом
+- [x] #1 Владелец решил: /check на sms_in отказывает или контракт прямо запрещает приложению это делать
+- [x] #2 Решение описано в doc-17 и docs/verification-api.md и, если это отказ, под тестом
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 28.11, взята в работу. EN-контракт уже запрещает: «On sms_in … you never call this door»; RU перечисляет для /check только tg_gateway, flash_call, sms_out. Предложено: дверь отвечает 422 not_checkable, попытка не тратится, статус остаётся pending; ждёт решения владельца (AC 1). Пользуется ли этим приложение на проде — не проверено.
+
+28.11, решение владельца: дверь отказывает (вариант 1). Сделано: открытая sms_in-проверка отвечает на /check 422 not_checkable, попытка не тратится; завершённая отвечает прежним outcome. Мутация route != вместо IS NOT валит 19 тестов.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Ждёт тебя: выкат — по твоему слову. Публичный контракт изменился: /check на открытой sms_in отвечает 422.
+
+Сделано: отказ в запросе и в двери API, doc-17 и docs/verification-api(.ru).md, CHANGELOG; 1633 passed, новые тесты отказа сперва краснели.
+
+Найдено: пользовалось ли какое-то приложение лазейкой на проде — не проверено.
+<!-- SECTION:FINAL_SUMMARY:END -->

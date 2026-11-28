@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- `POST /verifications/{id}/check` no longer confirms an open `sms_in` verification. The
+  application is handed that code to display, so accepting it back proved the number with
+  nothing having arrived from it. It now answers `422 not_checkable` and spends no attempt.
+
 ### Removed
 - The `verification_proof_max_age_seconds` setting: no precondition check ever reported when
   its evidence was taken, so no value of it changed anything. Its stored row is deleted at
