@@ -29,10 +29,9 @@ Do not edit Backlog task, draft, document, decision, or milestone markdown files
 25.09.2026. Как устроено — `backlog/docs/capabilities/`; строки отложки
 `.claude/waiting` переехали задачами в колонку Backlog.
 
-В `openspec/changes/` остался каталог ТОЛЬКО незакрытой заявки (SG-4):
-там рабочие улики, на которые ссылается задача, а тесты читают
-`reach-people-in-messengers/captures/`. Каталог уходит вместе с закрытием
-своей задачи; фикстуры — в `tests/` до его удаления.
+Каталога `openspec/` больше нет: последняя заявка (SG-4, мессенджеры) снята
+владельцем 28.11.2026. Захват контракта Telegram, на который опирается
+ступень `tg_user`, — в `tests/fixtures/tg-user/`.
 
 Стек, гочи и выкат — `AGENTS.md` (FastAPI + SQLite + AT-модем, systemd на
 одном хосте); выкат только через скилл `ship-sms-gate`.

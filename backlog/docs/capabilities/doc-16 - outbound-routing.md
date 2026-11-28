@@ -3,7 +3,7 @@ id: doc-16
 title: outbound-routing
 type: specification
 created_date: '2026-11-28T10:50:28Z'
-updated_date: '2026-11-28T12:31:31Z'
+updated_date: '2026-11-28T13:08:44Z'
 ---
 # outbound-routing Specification
 
@@ -348,7 +348,7 @@ cost of having taken the narrow side is a refusal an operator sees on the first 
 rather than a silence they find out about later.
 
 **A route this gateway has not declared able to carry an item carries nothing.** The
-messenger ways out `max_user` and `app_bot` are named in the vocabulary with no adapter behind them (`tg_user` has one, and carries a verification code only); "not a paid rung" is not "mine", and a sender that
+messenger ways out `max_user` and `app_bot` are named in the vocabulary with no adapter behind them, and none is planned: the claim that would have built `max_user` (SG-4) was dropped by the owner on 28.11.2026, (`tg_user` has one, and carries a verification code only); "not a paid rung" is not "mine", and a sender that
 read it that way would put free text out over a route the rule did not name.
 
 #### Scenario: Free text addressed to an operator routed to the call route

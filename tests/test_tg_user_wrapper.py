@@ -2,7 +2,7 @@
 """Task 3.2 — kurigram behind the route interface, and the three things the live capture
 of 3.1 said the wrapper owes.
 
-The capture (`openspec/changes/reach-people-in-messengers/captures/kurigram-2.2.26.json`)
+The capture (`tests/fixtures/tg-user/kurigram-2.2.26.json`)
 bought three facts that no amount of reading the documentation would have given, and each
 one is a test here rather than a comment:
 

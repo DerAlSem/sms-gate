@@ -1,0 +1,184 @@
+{
+  "captured_at": "2026-09-22T09:07:19.470740+00:00",
+  "client": {
+    "distribution": "kurigram",
+    "import_name": "pyrogram",
+    "version": "2.2.26"
+  },
+  "library_contract": {
+    "read_from_source_not_probed": true,
+    "layer": 229,
+    "flood_wait_swallowed_at_or_below_seconds": 10,
+    "our_tg_user_deadline_seconds": 8,
+    "oserror_retries": 10,
+    "oserror_retry_delay_seconds": 1,
+    "per_request_wait_timeout_seconds": 15,
+    "oserror_gives_up_as": "builtin TimeoutError, carrying no vendor identity",
+    "phone_resolution_is_cached_in_the_session_file": true,
+    "unknown_error_id_appends_to": "unknown_errors.txt in the working directory"
+  },
+  "account": {
+    "id": 8788987307,
+    "username": "gmplus_support"
+  },
+  "complete": true,
+  "missing_outcome": null,
+  "probes": [
+    {
+      "probe": "resolve_phone.probe",
+      "question": "what does resolve say for this number",
+      "phone": "+798…19",
+      "raised": null,
+      "outcome_evidence": "ResolvedPeer",
+      "peer": "PeerUser",
+      "users": [
+        368905113
+      ]
+    },
+    {
+      "probe": "import_contacts.probe",
+      "question": "does import distinguish absent from hidden",
+      "phone": "+798…19",
+      "raised": null,
+      "outcome_evidence": "users=1 imported=1 retry=0",
+      "users": [
+        368905113
+      ],
+      "retry_contacts": [],
+      "undone": 1,
+      "unremovable": 0
+    },
+    {
+      "probe": "resolve_phone.no_account",
+      "question": "what does resolve say for this number",
+      "phone": "+790…03",
+      "raised": {
+        "exception": "PhoneNotOccupied",
+        "module": "pyrogram.errors.exceptions.bad_request_400",
+        "mro": [
+          "PhoneNotOccupied",
+          "BadRequest",
+          "RPCError",
+          "Exception"
+        ],
+        "id": "PHONE_NOT_OCCUPIED",
+        "code": 400,
+        "name": "Bad Request",
+        "message": "Telegram says: [400 PHONE_NOT_OCCUPIED] - No user is associated to the specified phone number. (caused by \"contacts.ResolvePhone\")",
+        "value": "None"
+      },
+      "outcome_evidence": "PhoneNotOccupied"
+    },
+    {
+      "probe": "import_contacts.no_account",
+      "question": "does import distinguish absent from hidden",
+      "phone": "+790…03",
+      "raised": null,
+      "outcome_evidence": "users=0 imported=0 retry=0",
+      "users": [],
+      "retry_contacts": [],
+      "undone": 0,
+      "unremovable": 0
+    },
+    {
+      "probe": "resolve_phone.hidden",
+      "question": "what does resolve say for this number",
+      "phone": "+792…88",
+      "raised": {
+        "exception": "PhoneNotOccupied",
+        "module": "pyrogram.errors.exceptions.bad_request_400",
+        "mro": [
+          "PhoneNotOccupied",
+          "BadRequest",
+          "RPCError",
+          "Exception"
+        ],
+        "id": "PHONE_NOT_OCCUPIED",
+        "code": 400,
+        "name": "Bad Request",
+        "message": "Telegram says: [400 PHONE_NOT_OCCUPIED] - No user is associated to the specified phone number. (caused by \"contacts.ResolvePhone\")",
+        "value": "None"
+      },
+      "outcome_evidence": "PhoneNotOccupied"
+    },
+    {
+      "probe": "import_contacts.hidden",
+      "question": "does import distinguish absent from hidden",
+      "phone": "+792…88",
+      "raised": null,
+      "outcome_evidence": "users=0 imported=0 retry=0",
+      "users": [],
+      "retry_contacts": [],
+      "undone": 0,
+      "unremovable": 0
+    },
+    {
+      "probe": "send.probe",
+      "question": "what a success looks like",
+      "phone": "+798…19",
+      "raised": null,
+      "outcome_evidence": "Message id=12",
+      "chat_id": 368905113
+    },
+    {
+      "probe": "connection_lost",
+      "question": "what a severed transport raises",
+      "raised": {
+        "exception": "TimeoutError",
+        "module": "builtins",
+        "mro": [
+          "TimeoutError",
+          "OSError",
+          "Exception",
+          "BaseException"
+        ],
+        "id": null,
+        "code": null,
+        "name": null,
+        "message": "Failed to invoke \"contacts.ResolvePhone\" after 10 retries"
+      },
+      "seconds_to_answer": 160.02,
+      "our_ceiling_seconds": 190,
+      "library_gives_up_after_seconds": 160,
+      "whose_deadline": "the library gave up on its own",
+      "outcome_evidence": "TimeoutError"
+    },
+    {
+      "probe": "flood_wait",
+      "question": "deliberately NOT produced",
+      "raised": {
+        "exception": "FloodWait",
+        "module": "pyrogram.errors.exceptions.flood_420",
+        "mro": [
+          "FloodWait",
+          "Flood",
+          "RPCError",
+          "Exception"
+        ],
+        "id": "FLOOD_WAIT_X",
+        "code": 420,
+        "carries": [
+          "seconds",
+          "value"
+        ]
+      },
+      "outcome_evidence": "taken from the vendor reference, not from a sample: producing it means spending the one account we have"
+    },
+    {
+      "probe": "unknown_error",
+      "question": "what an unlisted error id arrives as",
+      "raised": {
+        "exception": "UnknownError",
+        "module": "pyrogram.errors.rpc_error",
+        "mro": [
+          "UnknownError",
+          "RPCError",
+          "Exception",
+          "BaseException"
+        ],
+        "code": 520
+      },
+      "outcome_evidence": "taken from the vendor source: the fallback for an id the library's tables do not carry, and it also appends to unknown_errors.txt in the working directory"
+    }
+  ]
+}

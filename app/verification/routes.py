@@ -84,8 +84,8 @@ PAID_ROUTES = frozenset({FLASH_CALL, TG_GATEWAY})
 # by construction.
 #
 # 🔴 `tg_user` is carried by SG-32, read against the contract captured in
-# `openspec/changes/reach-people-in-messengers/captures/kurigram-2.2.26.json` on the
-# messengers branch (capture 3.1). `max_user` and `app_bot` are absent deliberately, and
+# `tests/fixtures/tg-user/kurigram-2.2.26.json`
+# (capture 3.1). `max_user` and `app_bot` are absent deliberately, and
 # absent still means "cannot": no adapter carries either one yet, and what a MAX user
 # account or an application's own bot may put in front of a person is a wire contract
 # nobody here has read. Guessing them into this map would be guessing in the one direction

@@ -7,7 +7,7 @@ the day it stops, this module is the whole of the work.
 
 **Three things the live capture of 3.1 bought, each of which is here rather than in a
 comment somewhere.** The capture is
-`openspec/changes/reach-people-in-messengers/captures/kurigram-2.2.26.json`.
+`tests/fixtures/tg-user/kurigram-2.2.26.json`.
 
 1. **The library's own give-up is 160 s.** Measured, not guessed: `seconds_to_answer =
    160.03`, exactly `MAX_RETRIES(10) × (WAIT_TIMEOUT(15) + RETRY_DELAY(1))`. The rung's
