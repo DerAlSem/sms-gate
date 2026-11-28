@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@task/drop-voice'
 created_date: '2026-11-28T12:21:33Z'
-updated_date: '2026-11-28T12:42:08Z'
+updated_date: '2026-11-28T13:05:17Z'
 labels: []
 dependencies: []
 priority: medium
@@ -51,6 +51,8 @@ ordinal: 57000
 Доказательства 28.11: полный прогон 1631 passed. AC1, AC3 — tests/test_retired_rungs.py (настройки, правило, API, история, админка 200). AC2 — grep по app/ и deploy/: от голоса остались только миграция, комментарий в схеме и отброс RING/+CLIP без разбора; из QCFG читается один servicedomain. AC4 — deploy/ims-* отсутствуют, docs/modem.md описывает только возврат ims=0. AC6 — мутации: сторож сужения краснеет 4 из 4. AC7 — doc-17, doc-14 в архиве. AC8 — SG-7 и SG-10 Done, каталог удалён.
 
 /code-review medium по 537f8b2..d80b5eb: important нет. Исправлено в 1db3d6a (каждый новый тест сперва краснел): запись правила call_in+sms_out становится refuse; запреты не-списком не разбираются по буквам; RING и +CLIP не пишутся в журнал; примеры API без sms_in рядом с платными ступенями; тесты страницы модема на живых рядах. Не чинилось: verification_proof_max_age_seconds ни на что не влияет; два pre_existing — SG-58, SG-59.
+
+28.11: влито в master и выкачено (b748937, рестарт 15:56:40 МСК), запушено в GitHub. Бэкап sms.db.pre-SG-57-20261128-155628. Миграция на проде убрала call_in из порядка и TTL звонка; правило и запреты без изменений. Перепроверка в 16:04: NRestarts=0, два сообщения после рестарта delivered, ошибок и Unhandled URC в отобранных строках журнала нет. Входящая SMS после выката не наблюдалась. Откат: 03f9ee6.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
