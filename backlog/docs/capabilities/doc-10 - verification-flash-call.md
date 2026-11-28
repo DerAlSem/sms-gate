@@ -3,7 +3,7 @@ id: doc-10
 title: verification-flash-call
 type: specification
 created_date: '2026-10-08T16:02:00Z'
-updated_date: '2026-11-28T10:50:28Z'
+updated_date: '2026-11-28T10:57:21Z'
 ---
 # verification-flash-call Specification
 
@@ -21,6 +21,17 @@ Scope: only the `flash_call` rung and the sweep that settles it. The door is
 `phone-verification`, the choice of rung `outbound-routing`.
 
 ## Requirements
+### Requirement: The number goes to the vendor as a number, the code as a string
+
+The adapter SHALL send `initCall`'s `phone` as a JSON number (E.164 digits without `+`)
+and `code` as a string. The same digits sent as a string in the POST body are refused with
+`code 1` ("Invalid request"), measured on the vendor's test number 25.09 (SG-29); the code
+stays a string so that its leading zeros survive.
+
+#### Scenario: The body of `initCall`
+- **WHEN** the adapter places a call
+- **THEN** `phone` is an integer and `code` is a string
+
 ### Requirement: An authorisation exists whatever `status` said
 
 The gateway SHALL treat any `initCall` answer carrying a `ucaller_id` as a paid,
