@@ -65,6 +65,12 @@ result without re-initialising and without charging again), `voice` (bool, voice
 the code aloud, RU/KZ only), `mix` (bool, code both spoken and in the number, RU only,
 priced differently).
 
+🔴 **"number" is literal on a JSON body (SG-29, measured 25.09.2026).** `phone` sent as a
+JSON *string* is refused with `code 1` ("Invalid request") over HTTP 200; the same digits as
+a JSON number are placed. `code` as a string and `unique` are accepted. The GET form cannot
+show this — a query string has no types — which is why the 1.3 samples passed and the
+first live POST failed. Probe: `sg29_probe.py` beside this file.
+
 Answer:
 
     {"status": true, "ucaller_id": 103000, "phone": "7900***1010", "code": "1000",
