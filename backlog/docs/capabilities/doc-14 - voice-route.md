@@ -3,7 +3,7 @@ id: doc-14
 title: voice-route
 type: specification
 created_date: '2026-11-28T10:47:12Z'
-updated_date: '2026-11-28T10:47:22Z'
+updated_date: '2026-11-28T12:10:41Z'
 ---
 # voice-route Specification
 
@@ -210,7 +210,8 @@ required to report when it was last known good, for this reason.
   only proof that the route carries a call is a live call: a row in `inbound_calls`.
 - `AT+CFUN=1,1` restored the route that day (a call arrived at 16:42 MSK). On 2026-11-04/05
   the same cycle did not; the module read `1,0`.
-- Voice on the modem is parked by the owner since 2026-11-05 (SG-27, flash calls instead).
-  While it is parked the watcher reports the route unavailable.
+- Voice on the modem was abandoned by the owner on 2026-11-28 (SG-27, archived): verification
+  works without it. The code described here is still deployed. While the module reads `1,0` the
+  watcher reports the route unavailable and raises that alert once per process start.
 - `ims_proof`, the seam the `call_in` rung waits for, is not wired (SG-7): the rung is
   not offered.

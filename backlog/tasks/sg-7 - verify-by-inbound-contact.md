@@ -4,7 +4,7 @@ title: verify-by-inbound-contact
 status: Backlog
 assignee: []
 created_date: '2026-09-25T11:59:00Z'
-updated_date: '2026-11-28T12:07:51Z'
+updated_date: '2026-11-28T12:10:41Z'
 due_date: '2026-12-05'
 labels:
   - migrated
@@ -1142,4 +1142,6 @@ https://claude.ai/code/artifact/8db0c383-4029-4220-8be9-653fa8e23c26
 28.11, из архивируемой SG-26 (дубль этой задачи): код ветки worktree-verify-by-inbound-contact (f22283e..6f7577f) лежит в master, ворктри нет. Ступень call_in на проде работать не может: ims_proof читается в app/api/router.py и app/modem/manager.py через getattr и в app/ нигде не присваивается, задают его только тесты. Голос отложен владельцем 05.11 (SG-27). Полный хендофф — в SG-26.
 
 28.11 (SG-15, SG-23, решение владельца): openspec выведен из обращения, check-base.sh не созреет никогда — порядок архивации заменён критериями выше. Требование «A verification whose route stops working…» вынесено из дельты в doc-17 (суженная редакция). Сценарий «The person called during a recovery» и фраза о причине, называющей сбой, в доку не вошли: код пишет только «the <route> route lost the precondition it was offered on».
+
+28.11: идея голоса на модеме похоронена владельцем (SG-27 в архиве). Рунг call_in и всё, что ждало живого звонка или чтения IMS (пункты 1.2, 1.4, 1.5, 3.x, 10.2, 10.3), теряет предмет. Что делать с остатком заявки (sms_in и общий выбор рунгов) — не решено.
 <!-- SECTION:NOTES:END -->
