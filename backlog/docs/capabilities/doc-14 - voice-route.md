@@ -1,3 +1,12 @@
+---
+id: doc-14
+title: voice-route
+type: specification
+created_date: '2026-11-28T10:47:12Z'
+updated_date: '2026-11-28T10:47:22Z'
+---
+# voice-route Specification
+
 ## Purpose
 
 Whether this gateway's own SIM can be reached by an incoming voice call, and whether anyone
@@ -5,7 +14,7 @@ would find out if it stopped being reachable. An incoming call is a way to autho
 person, so the route's availability is a fact the gateway owes an operator — separately from
 the serial link underneath it and from its ability to send SMS.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The module's IMS state is read while the gateway is in service
 
@@ -13,8 +22,8 @@ The gateway SHALL read whether the module is registered to IMS as part of the re
 diagnostic sweep it performs over the command port, with the service running, using a
 command the firmware in service answers.
 
-Today the only way to learn it is to stop `sms-gate` so something else can hold the command
-port. This gateway carries live customer traffic, so measuring costs exactly the outage the
+Without this the only way to learn it is to stop `sms-gate` so something else can hold the
+command port. This gateway carries live customer traffic, so measuring costs exactly the outage the
 measurement exists to detect, and the reading is therefore never taken. The whole point of
 watching IMS is that it must be observable at the moments nobody is willing to cause an
 outage — which is all of them.
@@ -189,3 +198,19 @@ required to report when it was last known good, for this reason.
 #### Scenario: The reading becomes unparseable
 - **WHEN** the response to the IMS query can no longer be parsed
 - **THEN** it counts as not measured and feeds the staleness threshold, rather than being read as a value
+
+## Limits of the watch
+
+[descriptive · observed on the live gateway]
+
+- **The watch sees the module's two digits and their age, not whether a call arrives.** On
+  2026-10-09 the module read `+QCFG: "ims",1,1` and stayed registered, while a call to the
+  SIM was answered "subscriber unavailable" and produced no `RING`/`+CLIP` and no
+  `inbound_calls` row. Admission to IMS had been lost silently, so no alert was raised. The
+  only proof that the route carries a call is a live call: a row in `inbound_calls`.
+- `AT+CFUN=1,1` restored the route that day (a call arrived at 16:42 MSK). On 2026-11-04/05
+  the same cycle did not; the module read `1,0`.
+- Voice on the modem is parked by the owner since 2026-11-05 (SG-27, flash calls instead).
+  While it is parked the watcher reports the route unavailable.
+- `ims_proof`, the seam the `call_in` rung waits for, is not wired (SG-7): the rung is
+  not offered.

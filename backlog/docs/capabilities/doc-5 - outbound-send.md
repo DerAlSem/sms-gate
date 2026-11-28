@@ -3,7 +3,7 @@ id: doc-5
 title: outbound-send
 type: specification
 created_date: '2026-09-25T11:58:00Z'
-updated_date: '2026-11-28T10:46:08Z'
+updated_date: '2026-11-28T10:47:12Z'
 ---
 # outbound-send Specification
 
@@ -677,19 +677,34 @@ wrong cause is worse than one that names none, because it is acted on: it sent t
 to check the two things that were working, and the fault was found only by reading a
 sibling service's journal.
 
-The text SHALL carry the observations the gateway already holds. The diagnostics snapshot —
-SIM state, registration, signal, operator — is collected from the modem on demand and
-rendered on the console; an alert that omits it forces whoever reads it to open a second
-surface to learn what the first one had. Where those observations are unavailable, the
-alert SHALL say so rather than fall back to a guess.
+The text SHALL carry the observations the gateway already holds — SIM state, registration,
+signal, operator. Where those observations are unavailable, the alert SHALL say so rather
+than fall back to a guess.
+
+**Gathering those observations SHALL cost no more than the observations themselves.** The
+alert asks the modem only for the readings it prints. It runs while the modem is by
+definition already misbehaving and it holds the command port for the whole sweep, so every
+command on that path delays the alert, the recovery behind it, and any send queued behind
+the lock. Running the whole diagnostic sweep — with commands this firmware refuses and one
+that waits out its timeout — to print four readings is what this rule forbids.
+
+This also decides what a new reading costs. The diagnostics page is a surface an operator
+chose to open and can afford to be thorough; the alert path is not. Without the separation
+every reading added to the page lengthens every future incident, and the pressure becomes to
+keep the page thin — the opposite of what an operator needs when the page is the only place
+a fault is visible.
+
+**The readings the alert asks for and the readings it prints SHALL be one declaration.**
+Split into two lists they drift, and the drift is silent in the worst direction: a reading
+that was never asked for is rendered as unavailable, which is exactly how a modem that
+failed to answer is rendered, so a gateway that stopped asking looks like a modem that
+stopped answering.
 
 This requirement is about what the alert *reports*, not about what the ladder *decides*.
 The ladder's causes and remedies are unchanged: a registration failure with an unusable SIM
 still walks the registration ladder, and this text does not pretend otherwise.
 
-[normative · evidence: app/modem/manager.py:1094-1109, app/modem/manager.py:118,
-collect_diagnostics · conf: high — the observations exist and are already collected; only
-their delivery into the alert is new]
+[normative · evidence: app/modem/diag.py (`_ALERT_READINGS`, `ALERT_KEYS`), app/modem/manager.py (`_alert_observations`, `collect_diagnostics(only=…)`) · conf: high]
 
 #### Scenario: The ladder escalates while the modem is reachable
 - **WHEN** an alert is raised for a modem that answers AT commands
@@ -702,6 +717,18 @@ their delivery into the alert is new]
 #### Scenario: The same fault persists across many escalations
 - **WHEN** escalations repeat on their normal cadence with the observations unchanged
 - **THEN** the operator is not sent one full snapshot every few minutes for hours
+
+#### Scenario: An alert gathers its observations
+- **WHEN** the gateway collects modem observations for an alert
+- **THEN** only the readings that appear in the alert are asked of the modem
+
+#### Scenario: A reading is added to the diagnostics page
+- **WHEN** a new query is added to the sweep an operator sees
+- **THEN** the alert path is not lengthened by it
+
+#### Scenario: A reading is added to the alert
+- **WHEN** a reading is added to what the alert prints
+- **THEN** it is asked of the modem by the same declaration, rather than printed as unavailable
 
 ### Requirement: A link that was never established holds a message on the same terms as one that was lost
 

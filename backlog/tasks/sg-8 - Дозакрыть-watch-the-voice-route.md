@@ -1,16 +1,20 @@
 ---
 id: SG-8
 title: 'Дозакрыть: watch-the-voice-route'
-status: Backlog
-assignee: []
+status: Done
+assignee:
+  - '@task/close-migrated'
 created_date: '2026-09-25T11:59:00Z'
-updated_date: '2026-11-28T10:44:40Z'
+updated_date: '2026-11-28T10:47:34Z'
 due_date: '2026-12-05'
 labels:
   - migrated
 dependencies: []
-references:
-  - openspec/changes/watch-the-voice-route
+documentation:
+  - backlog/docs/capabilities/doc-14 - voice-route.md
+  - backlog/docs/capabilities/doc-5 - outbound-send.md
+  - backlog/docs/capabilities/doc-4 - modem-link.md
+  - backlog/docs/capabilities/doc-1 - admin-sms-console.md
 ordinal: 8000
 ---
 
@@ -444,4 +448,16 @@ the gateway asks for it.
 05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
 
 28.11, прод (только чтение): 7.2 выполнен по входящим — 58 входящих SMS после выката 09.10 (первая 12.10, в окне до 18.10; последняя 26.11). Страница /admin/modem глазами не смотрелась. Маршрут сейчас недоступен (VoLTE disabled), караул пишет об этом в журнал (последнее 26.11) — согласуется с отложенным 05.11 голосом (SG-27). Заметки приёмки 09.10 (7.1, 7.3) лежат только на ветке worktree-watch-the-voice-route.
+
+28.11, закрытие по слову владельца: требования заявки сверены с кодом на master 03f9ee6 и влиты в доки; новая capability voice-route (doc-14) с разделом о границах наблюдения. Приёмка: 7.1 и 7.3 закрыты живьём 09.10 (заметки в SG-27), 7.2 — 58 входящих после выката. Каталог openspec/changes/watch-the-voice-route удалён; вендорский референс по AT+QCFG=ims (captures/) читается из git: git show 55fc201:openspec/changes/watch-the-voice-route/captures/README.md
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Ждёт тебя: ничего по самой задаче. Страница /admin/modem 28.11 глазами не смотрелась.
+
+Сделано: караул голосового маршрута выкачен 09.10 (241aeeb); требования описаны в voice-route, outbound-send, modem-link, admin-sms-console. Голос на модеме остаётся отложенным (SG-27).
+
+Найдено: караул видит только две цифры конфигурации модуля и их свежесть — 09.10 допуск IMS пропал молча при 1,1. deploy/ims-cfun-cycle.py пишет ims_enable=1, а 05.11 это значение вернули в 0: запускать скрипт, не проверив этого, нельзя.
+<!-- SECTION:FINAL_SUMMARY:END -->
