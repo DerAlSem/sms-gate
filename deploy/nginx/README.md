@@ -22,11 +22,9 @@ example — which is why the commands below take a copy first.
 
 ## These are copies, and nothing keeps them in step
 
-Installing them is manual, and a deploy does not touch them. The same is true of
-`deploy/sms-gate.service`, and it has already cost this project once: a change to that unit
-was committed, deployed, tested and inert at the same time, because the installed unit is a
-copy rather than a link. Assume the same of these until something enforces otherwise —
-`openspec/changes/reach-the-gateway-on-any-uplink/tasks.md` names it as work.
+Installing them is manual, and a deploy does not touch them: `deploy/install-units.sh`
+installs the environment-neutral units after a push, and leaves the nginx blocks out on
+purpose — `listen` and `server_name` do not parameterise.
 
 ```sh
 # on edge.example.com

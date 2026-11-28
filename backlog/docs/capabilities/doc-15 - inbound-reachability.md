@@ -1,4 +1,24 @@
-## ADDED Requirements
+---
+id: doc-15
+title: inbound-reachability
+type: specification
+created_date: '2026-11-28T10:48:09Z'
+updated_date: '2026-11-28T10:48:09Z'
+---
+# inbound-reachability Specification
+
+## Purpose
+
+How a request from outside reaches the gateway, on whichever uplink the house is using: a
+permanently established WireGuard tunnel dialled outward to the machine that publishes the
+hostname, its supervision, the check from outside, and administrative access over the same
+path. `backup-uplink` owns *which* uplink carries traffic; `outbound-reachability` owns the
+calls the gateway makes outward.
+
+Topology, both machines' parts and the rollback: `deploy/nginx/README.md`; the units:
+`deploy/wg-watchdog/`, `deploy/reachability/`, `deploy/wg-guard-nft/`.
+
+## Requirements
 
 ### Requirement: The gateway is reachable over whichever uplink is carrying traffic
 
@@ -169,6 +189,11 @@ and set the header — the claim and the configuration disagreeing, with the ris
 written against the claim.
 
 Retirement SHALL NOT disturb the other hostnames the same server answers for.
+
+[unbacked · the soak is over — four real failovers by 2026-11-28 — and the direct path is
+still configured on the house: a public server block for the hostname on 80 and 443 beside
+the tunnel one. Read from the config on 2026-11-28, not probed with a request. · SG-5 tasks
+10.3–10.6]
 
 #### Scenario: During the soak
 - **WHEN** the tunnel is newly in service

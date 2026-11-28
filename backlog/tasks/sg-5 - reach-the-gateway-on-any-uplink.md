@@ -1,16 +1,18 @@
 ---
 id: SG-5
 title: reach-the-gateway-on-any-uplink
-status: Backlog
-assignee: []
+status: Done
+assignee:
+  - '@task/close-migrated'
 created_date: '2026-09-25T11:59:00Z'
-updated_date: '2026-11-28T10:44:40Z'
+updated_date: '2026-11-28T10:48:22Z'
 due_date: '2026-12-05'
 labels:
   - migrated
 dependencies: []
-references:
-  - openspec/changes/reach-the-gateway-on-any-uplink
+documentation:
+  - backlog/docs/capabilities/doc-15 - inbound-reachability.md
+  - backlog/docs/capabilities/doc-6 - service-runtime.md
 ordinal: 5000
 ---
 
@@ -529,4 +531,16 @@ paid for and already running: `edge.example.com`, which hosts the applications t
 05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
 
 28.11, прод (только чтение): 10.1 выполнен — четыре настоящих отказа провода с переключением и возвратом: 10.09 (52 мин), 18.09, 18.10, 18.11 (по ~10 мин); wg-tunnel-check, wwan-watchdog, wwan-backup active. Доступность шлюза снаружи во время этих окон не проверялась. 10.2: на доме по-прежнему есть публичный блок sites-enabled/sms-gate (80 и 443) рядом с туннельным (10.67.67.3:80) — прямой путь в конфиге стоит, запросом не проверен. 10.3–10.6 не выполнены (нужен sudo владельца).
+
+28.11, закрытие по слову владельца: требования заявки влиты в доки — новая capability inbound-reachability (doc-15), поправка в service-runtime. Сверено с файлами deploy/ в репозитории; установленное на обеих машинах 28.11 перечитано только частично (см. заметку о проде выше). Требование об отключении прямого пути помечено unbacked: 10.3–10.6 не выполнены. 11.2 (openspec archive) отпал.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Ждёт тебя: судьба 10.3–10.6 (отключить прямой публичный путь на доме, нужен sudo) — отдельной задачей или отбросить. НЕ проверено: доступность шлюза снаружи во время отказов провода; отвечает ли прямой путь на запрос; проверка снаружи и продление сертификатов на 28.11 не перечитывались.
+
+Сделано: туннель, караулы, проверка снаружи и перевод имени — в проде с августа; 10.1 подтверждён четырьмя настоящими отказами провода (10.09, 18.09, 18.10, 18.11). Требования описаны в inbound-reachability и service-runtime, каталог заявки удалён.
+
+Найдено: публичный server-блок на доме (80 и 443) всё ещё стоит рядом с туннельным.
+<!-- SECTION:FINAL_SUMMARY:END -->
