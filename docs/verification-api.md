@@ -70,9 +70,9 @@ its own code — is refused rather than partly honoured.
   "status": "pending",
   "routes": [
     {
-      "route": "sms_in",
-      "instruction": "Text the code you were shown to <number> from the number being verified.",
-      "number": "<number>"
+      "route": "tg_gateway",
+      "instruction": "Open Telegram on the number being verified and read the code from the message that arrives there.",
+      "number": null
     },
     {
       "route": "flash_call",

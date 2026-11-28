@@ -30,6 +30,8 @@ OLD = {
     "operator_routes": json.dumps([
         {"operator": "МегаФон", "routes": ["call_in", "tg_gateway", "flash_call"]},
         {"operator": "Теле2", "routes": ["call_in"]},
+        {"operator": "Билайн", "routes": ["call_in", "sms_out"]},
+        {"operator": "Yota", "routes": ["flash_call", "call_in", "sms_out"]},
         {"operator": "*", "routes": ["sms_out"]},
         {"operator": "?", "routes": ["sms_out"]},
     ], ensure_ascii=False),
@@ -92,6 +94,13 @@ def test_the_routing_rule_is_readable_and_an_emptied_entry_refuses(host):
     assert rule.route_for("МегаФон") == ["tg_gateway", "flash_call"]
     assert rule.route_for("Теле2") == [rule.REFUSE]
     assert rule.route_for("МТС") == ["sms_out"]
+    assert rule.route_for("Yota") == ["flash_call", "sms_out"]
+
+
+def test_removing_the_head_does_not_start_ordinary_sms(host):
+    """The modem sender reads the first route only. `[call_in, sms_out]` sent no ordinary
+    message; promoting `sms_out` would start sending them without anyone asking."""
+    assert rule.route_for("Билайн") == [rule.REFUSE]
 
 
 def test_history_is_kept(host):
@@ -120,6 +129,7 @@ def test_a_second_start_changes_nothing(host):
     ("operator_routes", '{"operator": "*"}'),
     ("verification_denied_routes", '["call_in"]'),
     ("verification_denied_routes", '{"gmp_app": 5}'),
+    ("verification_denied_routes", '{"gmp_app": "call_in"}'),
 ])
 def test_a_value_that_was_already_unreadable_is_left_exactly_as_it_was(host, key, value):
     async def start():

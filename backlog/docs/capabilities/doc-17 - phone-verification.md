@@ -3,7 +3,7 @@ id: doc-17
 title: phone-verification
 type: specification
 created_date: '2026-11-28T10:50:28Z'
-updated_date: '2026-11-28T12:30:55Z'
+updated_date: '2026-11-28T12:39:56Z'
 ---
 # phone-verification Specification
 
@@ -169,13 +169,23 @@ shipped order is `sms_out,flash_call,tg_gateway,sms_in`.
 
 A rung this build no longer knows SHALL NOT break a host that stored it. At startup the gateway
 takes `call_in` out of `verification_route_order`, `verification_denied_routes` and
-`operator_routes` (an entry left naming nothing becomes `refuse`) and drops its window setting.
+`operator_routes` (an entry left naming nothing becomes `refuse`, and so does an entry that
+`call_in` headed and `sms_out` would now head: it sent no ordinary message and SHALL NOT start
+to) and drops its window setting. A value that could not be read before is left as it was.
 Stored verifications naming it and the `inbound_calls` table are history and are kept; a
 verification still open on it is ended by the sweep below.
 
 #### Scenario: A host stored the retired rung
 - **WHEN** the gateway starts over settings that name `call_in`
 - **THEN** the settings no longer name it, the routing rule is readable, the admin console saves them, and the other rungs are offered
+
+#### Scenario: The retired rung stood in front of the modem
+- **WHEN** the gateway starts over a rule entry `call_in, sms_out`
+- **THEN** the entry reads `refuse`
+
+#### Scenario: A module still announces a call
+- **WHEN** the URC port delivers `RING` or `+CLIP` from a module subscribed by an older build
+- **THEN** the line is dropped unread and no caller number reaches the journal at the service's log level
 
 #### Scenario: A consumer selects the retired rung
 - **WHEN** `call_in` is selected on a verification

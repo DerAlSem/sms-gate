@@ -138,7 +138,10 @@ def _clean_order(raw: str) -> str:
 
 def _clean_denials(raw: str) -> str:
     data = json.loads(raw)
-    cleaned = {app: _without_retired(routes) for app, routes in data.items()}
+    # Anything but a list was unreadable before; walked as one, a string comes apart
+    # into letters.
+    cleaned = {app: _without_retired(routes) if isinstance(routes, list) else routes
+               for app, routes in data.items()}
     return raw if cleaned == data else json.dumps(cleaned, ensure_ascii=False)
 
 
@@ -151,8 +154,13 @@ def _clean_operator_rule(raw: str) -> str:
             continue
         kept = _without_retired(routes)
         if kept != routes:
-            # An entry that named nothing else sent no ordinary traffic and carried no
-            # code; `refuse` says that in the rule's own word.
+            # Ordinary traffic takes the first route and goes out only if that is
+            # `sms_out`. An entry headed by a retired rung sent none, so `sms_out` must
+            # not be promoted into the head: the entry refuses instead, in the rule's own
+            # word — as does one that named nothing else.
+            if (str(routes[0]).strip() in _RETIRED_RUNGS
+                    and kept and str(kept[0]).strip() == "sms_out"):
+                kept = []
             entry["routes"] = kept or ["refuse"]
             changed = True
     return json.dumps(data, ensure_ascii=False) if changed else raw

@@ -177,6 +177,20 @@ def test_pdu_hex_does_not_reach_unhandled_urc(monkeypatch, caplog):
     assert "Unhandled URC" not in caplog.text
 
 
+def test_a_ringing_call_leaves_no_caller_number_in_the_journal(monkeypatch, caplog):
+    """A module that an older build subscribed to caller ID keeps announcing calls until
+    it is reset: some thirty lines a call, each `+CLIP` carrying a subscriber's number."""
+    async def body():
+        m = _manager(monkeypatch)
+        await _drive(m, [f'RING\r\n+CLIP: "{PHONE}",145,,,,0\r\n+QIND: "x"\r\n'.encode()])
+
+    with caplog.at_level("INFO"):
+        _run(body)
+    unhandled = [r.getMessage() for r in caplog.records if "Unhandled URC" in r.getMessage()]
+    assert unhandled == ["Unhandled URC: '+QIND: \"x\"'"]
+    assert PHONE not in caplog.text
+
+
 def test_urc_between_header_and_pdu_does_not_lose_the_report(monkeypatch):
     async def body():
         m = _manager(monkeypatch)

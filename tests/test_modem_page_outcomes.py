@@ -1,6 +1,6 @@
 """A refusal stops looking like a fault — on the page, where a person reads it.
 
-Three of the fourteen rows are permanently unsuccessful on a perfectly healthy modem.
+A row can be permanently unsuccessful on a perfectly healthy modem.
 A page that is partly red whenever it is opened teaches its reader that red means
 nothing there, and the next red row — the one that is a fault — is read the same way.
 """
@@ -18,16 +18,16 @@ from app.modem.parser import VALUE, REFUSAL, SILENCE, FAILURE
 _AUTH = {"Authorization": "Basic " + base64.b64encode(b"admin:change-me").decode()}
 
 _ROWS = [
-    {"key": "gateway", "cmd": "—", "parsed": {"voice_route": "available"}},
+    {"key": "gateway", "cmd": "—", "parsed": {"modem_detected": True}},
     {"key": "sim", "cmd": "AT+CPIN?", "raw": "+CME ERROR: 13",
      "error": "AT+CPIN?: +CME ERROR 13 (SIM failure)", "outcome": FAILURE},
-    {"key": "ims_reg", "cmd": "AT+CIREG?", "raw": "ERROR",
-     "error": "AT+CIREG?: modem returned ERROR", "outcome": REFUSAL},
-    {"key": "clip", "cmd": "AT+CLIP?",
+    {"key": "signal_lte", "cmd": "AT+QCSQ", "raw": "ERROR",
+     "error": "AT+QCSQ: modem returned ERROR", "outcome": REFUSAL},
+    {"key": "net_info", "cmd": "AT+QNWINFO",
      "error": "no response from modem (timeout)", "outcome": SILENCE},
-    {"key": "ims", "cmd": 'AT+QCFG="ims"', "raw": '+QCFG: "ims",1,1', "outcome": VALUE,
-     "parsed": {"ims_conf": 1, "config": "enabled compulsorily",
-                "volte_cap": 1, "volte": "VoLTE enabled"}},
+    {"key": "svc_domain", "cmd": 'AT+QCFG="servicedomain"',
+     "raw": '+QCFG: "servicedomain",2', "outcome": VALUE,
+     "parsed": {"domain": 2, "services": "circuit and packet"}},
 ]
 
 
@@ -69,16 +69,16 @@ def test_a_failed_sim_is_still_a_fault():
 
 
 def test_a_refusal_is_not_in_the_fault_style():
-    row = _row(_page(), "ims_reg")
+    row = _row(_page(), "signal_lte")
     assert 'class="err"' not in row
     assert 'class="soft"' in row
-    assert "refused" in _row(_page("en"), "ims_reg").lower()
+    assert "refused" in _row(_page("en"), "signal_lte").lower()
 
 
 def test_a_refusal_shows_what_the_modem_answered():
     """So a reader can tell a firmware without the command from a gateway that has
     stopped asking properly."""
-    assert "ERROR" in _row(_page(), "ims_reg")
+    assert "ERROR" in _row(_page(), "signal_lte")
 
 
 def test_a_refusal_does_not_claim_the_firmware_lacks_the_command():
@@ -89,31 +89,30 @@ def test_a_refusal_does_not_claim_the_firmware_lacks_the_command():
         ("en", ("not supported", "unsupported", "firmware", "unknown command")),
         ("ru", ("не поддерж", "не уме", "прошивк", "нет такой команды")),
     ):
-        row = _row(_page(locale), "ims_reg").lower()
+        row = _row(_page(locale), "signal_lte").lower()
         for guess in guesses:
             assert guess not in row, (locale, guess)
 
 
 def test_a_silence_is_distinct_from_a_refusal_and_from_a_fault():
-    row = _row(_page(), "clip")
+    row = _row(_page(), "net_info")
     assert 'class="err"' not in row
-    assert row != _row(_page(), "ims_reg").replace("ims_reg", "clip")
-    english = _row(_page("en"), "clip").lower()
+    assert row != _row(_page(), "signal_lte").replace("signal_lte", "net_info")
+    english = _row(_page("en"), "net_info").lower()
     assert "refused" not in english
     assert "measur" in english
 
 
 def test_a_value_still_renders_its_reading():
-    row = _row(_page(), "ims")
-    assert "enabled compulsorily" in row
-    assert "VoLTE enabled" in row
+    row = _row(_page(), "svc_domain")
+    assert "circuit and packet" in row
 
 
-def test_the_page_carries_the_voice_route_from_the_gateway_row():
-    assert "voice_route" in _page()
+def test_the_page_carries_the_gateway_row():
+    assert "modem_detected" in _page()
 
 
 def test_the_new_strings_are_translated():
     ru = _page(locale="ru")
-    assert re.search(r"[А-Яа-яЁё]", _row(ru, "ims_reg")), "refusal is untranslated"
-    assert re.search(r"[А-Яа-яЁё]", _row(ru, "clip")), "silence is untranslated"
+    assert re.search(r"[А-Яа-яЁё]", _row(ru, "signal_lte")), "refusal is untranslated"
+    assert re.search(r"[А-Яа-яЁё]", _row(ru, "net_info")), "silence is untranslated"

@@ -953,6 +953,11 @@ class ModemManager:
                     if index is not None:
                         logger.info("+CMTI: index=%d enqueued", index)
                         await self._inbound_indices.put(index)
+                elif decoded == 'RING' or decoded.startswith('+CLIP:'):
+                    # Dropped unread. The gateway takes no calls, but a module subscribed
+                    # to caller ID by an older build announces them until it is reset,
+                    # and each `+CLIP` carries a number that has no place in the journal.
+                    continue
                 else:
                     # Every other thing the modem volunteers on this port. It used to
                     # reach only the `logger.debug` above, and the service never raises
