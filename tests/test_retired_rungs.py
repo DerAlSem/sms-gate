@@ -103,6 +103,23 @@ def test_removing_the_head_does_not_start_ordinary_sms(host):
     assert rule.route_for("Билайн") == [rule.REFUSE]
 
 
+def test_the_api_neither_offers_nor_takes_the_rung(host):
+    from app.api.router import router as api
+
+    app = FastAPI()
+    app.include_router(api)
+    app.state.modem = _Modem()
+    client = TestClient(app)
+    auth = {"Authorization": "Bearer token-app1"}
+    asyncio.run(store.set_many({"gateway_msisdn": "+79990001122"}))
+    created = client.post("/verifications", json={"phone": "+79261234889"}, headers=auth)
+    assert created.status_code == 200, created.text
+    assert "call_in" not in created.text
+    r = client.post(f"/verifications/{created.json()['id']}/route",
+                    json={"route": "call_in"}, headers=auth)
+    assert (r.status_code, r.json()["detail"]["error"]) == (422, "route_not_offered")
+
+
 def test_history_is_kept(host):
     async def read():
         db = await get_db()
@@ -163,6 +180,10 @@ def test_the_verification_section_saves_what_it_shows(host):
 
 
 class _Modem:
+    link_in_service = True
+    can_transmit = False
+    can_receive = True
+
     def health_snapshot(self):
         return {"modem_detected": True}
 
