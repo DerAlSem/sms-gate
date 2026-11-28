@@ -3,8 +3,8 @@ id: SG-5
 title: reach-the-gateway-on-any-uplink
 status: Backlog
 assignee: []
-created_date: 2026-09-25 11:59
-updated_date: '2026-11-05T18:52:00Z'
+created_date: '2026-09-25T11:59:00Z'
+updated_date: '2026-11-28T10:44:40Z'
 due_date: '2026-12-05'
 labels:
   - migrated
@@ -527,4 +527,6 @@ paid for and already running: `edge.example.com`, which hosts the applications t
 - [ ] 11.2 Archive so the `inbound-reachability` requirements land in `openspec/specs/`
 
 05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
+
+28.11, прод (только чтение): 10.1 выполнен — четыре настоящих отказа провода с переключением и возвратом: 10.09 (52 мин), 18.09, 18.10, 18.11 (по ~10 мин); wg-tunnel-check, wwan-watchdog, wwan-backup active. Доступность шлюза снаружи во время этих окон не проверялась. 10.2: на доме по-прежнему есть публичный блок sites-enabled/sms-gate (80 и 443) рядом с туннельным (10.67.67.3:80) — прямой путь в конфиге стоит, запросом не проверен. 10.3–10.6 не выполнены (нужен sudo владельца).
 <!-- SECTION:NOTES:END -->

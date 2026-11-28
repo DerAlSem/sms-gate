@@ -3,8 +3,8 @@ id: SG-3
 title: hold-messages-on-a-temporary-tp-status
 status: Backlog
 assignee: []
-created_date: 2026-09-25 11:58
-updated_date: '2026-11-05T18:52:00Z'
+created_date: '2026-09-25T11:58:00Z'
+updated_date: '2026-11-28T10:44:40Z'
 due_date: '2026-12-05'
 labels:
   - migrated
@@ -158,4 +158,6 @@ its priority.
 - [x] 3.8 `docs/modem.md`'s status table — corrected 07.09.2026 ahead of implementation, because it was actively wrong rather than merely stale: it called `96` a permanent "incompatible destination" (it is `0x60`, temporary-abandoned congestion; `incompatible destination` is `65`) and omitted `99` entirely. Coding from that table would have counted network congestion against the recipient's blacklist
 
 05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
+
+28.11, прод (только чтение): диапазон 0x20–0x3F пришёл впервые после замера 07.09 — st=36 дважды (сообщения 3277 и 3566, оба sp_app, отчёты 30.10 и 25.11). Оба отчёта пришли ровно через 24 ч после отправки, других отчётов по этим сообщениям нет, оба сообщения failed. Вывод: на этих двух случаях отчёт был по факту окончательным (похоже на истечение срока валидности — гипотеза), потерянного позднего вердикта нет. Остальные коды: 0×292, 64×1, 65×5, 73×1, 99×1.
 <!-- SECTION:NOTES:END -->

@@ -3,8 +3,8 @@ id: SG-1
 title: attribute-late-delivery-reports
 status: Backlog
 assignee: []
-created_date: 2026-09-25 11:58
-updated_date: '2026-11-05T18:52:00Z'
+created_date: '2026-09-25T11:58:00Z'
+updated_date: '2026-11-28T10:44:39Z'
 due_date: '2026-12-05'
 labels:
   - migrated
@@ -490,4 +490,6 @@ Phase 5 is the only one that can refuse a delivery, and it arrives switched off.
 - [x] 9.4 `AGENTS.md` says the database is `data/sms-gate.db`; on the host it is `data/sms.db`. One of them is wrong and it is the one an operator would follow
 
 05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
+
+28.11, прод (только чтение): delivery_reports — 301 attributed (все decided_by=sole), 1 superseded, 3 unparsable, unplaced нет; delivery_report_strict_attribution=false. Противоречащие кандидаты только в grade superseded (1727) и outside_window (5), среди выбранных и годных — ноль. Условие пункта 9.1 для включения strict (противоречия — настоящие ошибки привязки) не наступило: strict не включать, 9.2 без предмета.
 <!-- SECTION:NOTES:END -->

@@ -3,8 +3,8 @@ id: SG-6
 title: route-sends-by-operator
 status: Backlog
 assignee: []
-created_date: 2026-09-25 11:59
-updated_date: '2026-11-05T18:52:00Z'
+created_date: '2026-09-25T11:59:00Z'
+updated_date: '2026-11-28T10:44:40Z'
 due_date: '2026-12-05'
 labels:
   - migrated
@@ -4889,4 +4889,6 @@ rather than on code.
 > не трогать вовсе — стеш общий на репозиторий.
 
 05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
+
+28.11, прод (только чтение): flash_call_balance_floor=200 выставлен (1.4a); потолки 100/час и 300/сутки без изменений (1.4b); tg_gateway живьём доставляет (delivered 8, read 11, carried 24); operator_routes МегаФон=[flash_call, tg_gateway]; за 14 дней 3 отказа маршрута на пути /send (gmp_app 2, turbo_route_bot 1); с 01.11 sp_app: 270 верификаций и 160 sms, gmp_app: 57 и 106. Хвост 1.12 — SG-54.
 <!-- SECTION:NOTES:END -->

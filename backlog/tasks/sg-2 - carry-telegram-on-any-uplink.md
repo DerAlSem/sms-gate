@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@task/close-migrated'
 created_date: '2026-09-25T11:58:00Z'
-updated_date: '2026-11-28T10:41:33Z'
+updated_date: '2026-11-28T10:44:41Z'
 due_date: '2026-12-05'
 labels:
   - migrated
@@ -240,6 +240,8 @@ against it.
 Выкат 09.10: мерж ствола 241aeeb (голосовой маршрут) без конфликтов; сюит 1644 passed, openspec strict 8/8, миграций нет. Бэкап pre-sg2-20261009-192825 сверен (integrity ok, 2892=2892), очередь пуста. Квитанция Opus на 32bf679 — ВЕРДИКТ: ПУСКАТЬ (проверил дифф сам: вызыватели alert-send без set -e, таймауты 30<40<45, фолбэк на любую ошибку включая 502; оговорка — глянуть systemctl --failed, глянуто: пусто). Пуш 32bf679 fast-forward'ом, рестарт 19:31:07 MSK, NRestarts=0. Смоук: /admin/stats 401, ошибок в журнале нет. Poll-луп не входил и до выката — telegram_replies_enabled=false, канал оператора выключен настройкой (SG-2 оживёт в нём при включении). Грабель выката: root-owned манифест /usr/local/sbin/sms-gate-install-units не содержит relay-probe-строк (граница задумана: манифест вне деплой-дерева, обновляется руками) — юниты relay-probe ставятся владельцем вручную вместе с /etc/relay-probe.env; sms-gate-alert/wwan-backup/wg-tunnel-check обновились хуком, notify-telegram.sh исполняется из деплой-дерева и обновился checkout'ом.
 
 Post-deploy 09.10, владельцем на проде: root-owned манифест /usr/local/sbin/sms-gate-install-units обновлён из деплой-дерева (единственная дельта была — блок relay-probe), юниты установлены, /etc/relay-probe.env создан (RELAY_ADDR=http://10.67.67.1, 600), ручной запуск relay-probe → ExecMainStatus=0 (401 от вендора через релею), таймер включён. Первый плановый тик 19:47:30 MSK прошёл exit 0 (service inactive, не failed), интервал 5 мин. Заявка полностью наprod: все разделы 1–7 закрыты, выкат и смоук позади.
+
+28.11, прод (только чтение): relay-probe.timer enabled, последний запуск 28.11 13:43 MSK Result=success, ExecMainStatus=0.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
