@@ -19,9 +19,8 @@ Three properties of the asking matter as much as the asking:
   after the person has given up. A probe that has not answered when the bound is reached
   counts as unproven — the failing direction, deliberately, because a bound that expired
   is the commonest way for a precondition to go unread.
-- **Evidence carries the time it was obtained** and is refused once older than a configured
-  maximum. Without that, "current evidence" is undefined and the norm decides nothing: a
-  reading taken once at boot would satisfy it for ever.
+- **Evidence is gathered at the moment of asking.** No probe answers from a stored reading;
+  one that did would need a limit on how old the reading may be.
 
 Placing nothing is also part of the contract. Asking a rung whether it *could* carry a
 verification must not carry one: no vendor is called to send, no call is placed and no
@@ -32,7 +31,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from dataclasses import dataclass
 from typing import Awaitable, Callable
 
@@ -193,17 +191,10 @@ _NEEDS_GATEWAY_NUMBER = frozenset({SMS_IN})
 
 @dataclass(frozen=True)
 class Proof:
-    """What a probe answers: whether the rung can work, and when that was established.
-
-    `measured_at` is unix time and may be None, meaning "established by this probe, now".
-    It exists for evidence the gateway did not gather itself — a reading taken by a sweep
-    on its own schedule — where how stale it may be before a person is sent down a route
-    that no longer works is a decision, not a detail.
-    """
+    """What a probe answers: whether the rung can work now, and if not, why."""
 
     holds: bool
     reason: str = ""
-    measured_at: float | None = None
 
 
 @dataclass(frozen=True)
@@ -251,13 +242,11 @@ class Registry:
         probes: dict[str, Probe],
         order: list[str],
         probe_timeout: float = 5.0,
-        max_proof_age: float = 300.0,
         gateway_number: str = "",
     ) -> None:
         self._probes = dict(probes)
         self._order = list(order)
         self._probe_timeout = probe_timeout
-        self._max_proof_age = max_proof_age
         self._gateway_number = gateway_number
         # Abandoned probes are counted rather than shrugged at. A gateway that answers
         # slowly instead of refusing turns the cheap rung off silently: every verification
@@ -346,12 +335,6 @@ class Registry:
             logger.info("Route %s: precondition does not hold (%s)", name,
                         proof.reason or "no reason given")
             return False
-        if proof.measured_at is not None:
-            age = time.time() - proof.measured_at
-            if age > self._max_proof_age:
-                logger.info("Route %s: the proof is %.0fs old, past the %.0fs maximum",
-                            name, age, self._max_proof_age)
-                return False
         return True
 
     def _instruction(self, name: str) -> str:

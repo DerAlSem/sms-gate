@@ -36,6 +36,7 @@ OLD = {
         {"operator": "?", "routes": ["sms_out"]},
     ], ensure_ascii=False),
     "verification_call_in_ttl_seconds": "120",
+    "verification_proof_max_age_seconds": "300",
 }
 
 
@@ -88,6 +89,10 @@ def test_the_stored_settings_no_longer_name_the_rung(host):
     assert store.verification_route_order == "sms_out,flash_call,tg_gateway,sms_in"
     assert json.loads(store.get("verification_denied_routes")) == {"gmp_app": ["tg_user"]}
     assert asyncio.run(_stored("verification_call_in_ttl_seconds")) is None
+
+
+def test_a_setting_that_no_longer_exists_leaves_no_row(host):
+    assert asyncio.run(_stored("verification_proof_max_age_seconds")) is None
 
 
 def test_the_routing_rule_is_readable_and_an_emptied_entry_refuses(host):

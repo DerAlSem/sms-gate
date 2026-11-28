@@ -138,11 +138,6 @@ SETTINGS_SPEC: list[Spec] = [
     Spec("verification_ladder_bound", "float", 10.0, "Verification", False,
          "Bound on the whole ladder once a rung is selected (s) — one bound for every "
          "rung together, never one each"),
-    # How stale a proof may be before a person is sent down a route that no longer works.
-    # Without a bound, "current evidence" is undefined: a reading taken once at boot would
-    # satisfy the norm for ever, which is precisely the failure it exists to prevent.
-    Spec("verification_proof_max_age_seconds", "posint", 300, "Verification", False,
-         "Refuse a route whose precondition was last proven longer ago than this (s)"),
     # The number a subscriber texts. The gateway does not otherwise hold its own MSISDN
     # anywhere, and the `sms_in` rung has to tell the person where to reach it — blank
     # means the rung cannot be offered, which is the honest answer.

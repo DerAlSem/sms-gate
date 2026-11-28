@@ -20,7 +20,7 @@ def test_spec_has_all_soft_keys():
         "inbound_dispatch_retries", "inbound_dispatch_timeout",
         "verification_ttl_seconds", "verification_max_attempts",
         "verification_retention_days", "verification_route_order", "verification_denied_routes",
-        "verification_probe_timeout", "verification_proof_max_age_seconds",
+        "verification_probe_timeout",
         "verification_ladder_bound",
         "gateway_msisdn",
         "tg_gateway_token", "tg_gateway_callback_tolerance_seconds",

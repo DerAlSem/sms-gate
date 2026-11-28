@@ -537,16 +537,6 @@ msgid ""
 "bound for every rung together, never one each."
 msgstr ""
 
-#: app/admin/settings_layout.py:221
-msgid "How stale a proof may be"
-msgstr ""
-
-#: app/admin/settings_layout.py:222
-msgid ""
-"Refuse a route whose precondition was last proven longer ago than this, "
-"in seconds."
-msgstr ""
-
 #: app/admin/settings_layout.py:224
 msgid "Keep finished verifications for"
 msgstr ""

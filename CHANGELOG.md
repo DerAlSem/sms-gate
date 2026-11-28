@@ -6,6 +6,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Removed
+- The `verification_proof_max_age_seconds` setting: no precondition check ever reported when
+  its evidence was taken, so no value of it changed anything. Its stored row is deleted at
+  startup.
 - **Voice on the modem.** The `call_in` verification rung (the subscriber calls the gateway),
   the IMS watch and its three alerts, the caller-ID subscription, `RING`/`+CLIP` handling, the
   IMS, caller-ID and call-count rows of the modem page, and the `deploy/ims-*.py` probes. At

@@ -230,19 +230,6 @@ def test_a_reachability_reading_that_fails_withdraws_the_rung():
     assert "uplink" in proof.reason
 
 
-def test_a_reachability_reading_carries_its_age_to_the_registry():
-    """The registry, not the measurer, decides how stale a proof may be. Dropping
-    `measured_at` here would make a reading taken once at boot good for ever."""
-    async def measured():
-        return Proof(holds=True, measured_at=1789713190.0)
-
-    async def body():
-        return await _probe(TG_GATEWAY, tg_token="AAExample:token",
-                            tg_reachability=measured)(PHONE)
-
-    assert _run(body).measured_at == 1789713190.0
-
-
 def test_asking_the_telegram_rung_whether_it_could_carry_places_nothing(monkeypatch):
     """Placing nothing is part of the contract, and here it is also money. Any HTTP
     client the probe reached for would be the ability check being bought during an

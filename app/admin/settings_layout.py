@@ -218,9 +218,6 @@ SECTIONS: tuple[Section, ...] = (
         _f("verification_ladder_bound", N_("Verification ladder time budget"),
            N_("Seconds allowed for the whole ladder once a rung has been selected — "
               "one bound for every rung together, never one each.")),
-        _f("verification_proof_max_age_seconds", N_("How stale a proof may be"),
-           N_("Refuse a route whose precondition was last proven longer ago than this, "
-              "in seconds.")),
         _f("verification_retention_days", N_("Keep finished verifications for"),
            N_("Delete finished verifications after this many days.")),
         _f("verification_day_window_hours", N_("Length of the daily ceiling window"),

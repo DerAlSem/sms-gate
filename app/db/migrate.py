@@ -699,6 +699,9 @@ async def run_migrations() -> None:
     await _rebuild_message_parts(db)
 
     await _retire_rungs(db)
+    # A setting no build reads any more. Left in place it would look like one that works.
+    await db.execute(
+        "DELETE FROM settings WHERE key = 'verification_proof_max_age_seconds'")
 
     await db.execute(
         """

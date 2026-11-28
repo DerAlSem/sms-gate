@@ -3,7 +3,7 @@ id: doc-17
 title: phone-verification
 type: specification
 created_date: '2026-11-28T10:50:28Z'
-updated_date: '2026-11-28T12:39:56Z'
+updated_date: '2026-11-28T13:01:03Z'
 ---
 # phone-verification Specification
 
@@ -126,8 +126,7 @@ exists or not, and the promise would break with the whole suite passing.
 A route SHALL be offered only when its precondition holds at the moment of asking. Asking
 SHALL place nothing: no vendor is contacted to send, no call is placed and no message is
 composed. A precondition that cannot be read, or whose probe has not answered within the bound,
-SHALL count as unmet. Evidence that carries the time it was obtained SHALL be refused once
-older than `verification_proof_max_age_seconds`; none of the probes below supplies one today.
+SHALL count as unmet.
 
 | rung | offered when |
 |---|---|

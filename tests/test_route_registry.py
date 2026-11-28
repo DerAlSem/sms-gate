@@ -25,11 +25,11 @@ from app.verification.routes import Proof, Registry, unavailable
 PHONE = "+79261234888"
 
 
-def _probe(holds, *, reason="", measured_at=None, delay=0.0):
+def _probe(holds, *, reason="", delay=0.0):
     async def probe(phone):
         if delay:
             await asyncio.sleep(delay)
-        return Proof(holds=holds, reason=reason, measured_at=measured_at)
+        return Proof(holds=holds, reason=reason)
 
     return probe
 
@@ -76,29 +76,6 @@ def test_a_precondition_that_cannot_be_read_counts_as_unavailable():
 
     reg = _registry({"sms_out": raising, "sms_in": _probe(True)})
     assert [o.route for o in _offer(reg)] == ["sms_in"]
-
-
-# --- the proof has an age ---------------------------------------------------------------
-
-def test_a_proof_older_than_the_maximum_is_refused_exactly_as_a_failed_one():
-    """Without a bound, "current evidence" is not defined and the norm decides nothing: a
-    reading taken once at boot would satisfy it forever, which is the failure it exists to
-    prevent."""
-    import time
-    stale = time.time() - 3600
-    reg = _registry({"sms_out": _probe(True, measured_at=stale), "sms_in": _probe(True)},
-                    max_proof_age=60.0)
-    assert [o.route for o in _offer(reg)] == ["sms_in"]
-
-
-def test_a_proof_inside_the_maximum_is_accepted():
-    """Its positive control: the age rule must not be a rule that refuses everything."""
-    import time
-    fresh = time.time() - 5
-    reg = _registry({"sms_out": _probe(True, measured_at=fresh),
-                     "flash_call": _probe(True)},
-                    order=("sms_out", "flash_call"), max_proof_age=60.0)
-    assert [o.route for o in _offer(reg)] == ["sms_out", "flash_call"]
 
 
 # --- bounded as a whole, not probe by probe ---------------------------------------------

@@ -136,7 +136,6 @@ def _registry(request: Request, app_id: str) -> Registry:
         order=[name.strip() for name in store.verification_route_order.split(",")
                if name.strip() and name.strip() not in denied],
         probe_timeout=store.verification_probe_timeout,
-        max_proof_age=store.verification_proof_max_age_seconds,
         gateway_number=store.gateway_msisdn,
     )
 

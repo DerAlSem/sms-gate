@@ -604,18 +604,6 @@ msgstr ""
 "Сколько секунд отводится на всю лестницу после выбора ступени — один "
 "бюджет на все ступени вместе, а не на каждую по отдельности."
 
-#: app/admin/settings_layout.py:221
-msgid "How stale a proof may be"
-msgstr "Насколько старым может быть подтверждение"
-
-#: app/admin/settings_layout.py:222
-msgid ""
-"Refuse a route whose precondition was last proven longer ago than this, "
-"in seconds."
-msgstr ""
-"Отклонять маршрут, чьё условие подтверждено раньше этого срока, в "
-"секундах."
-
 #: app/admin/settings_layout.py:224
 msgid "Keep finished verifications for"
 msgstr "Хранить завершённые верификации"

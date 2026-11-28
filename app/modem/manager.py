@@ -1658,7 +1658,6 @@ class ModemManager:
                    for name in store.verification_route_order.split(",")
                    if name.strip()],
             probe_timeout=store.verification_probe_timeout,
-            max_proof_age=store.verification_proof_max_age_seconds,
             gateway_number=store.gateway_msisdn,
         )
 
