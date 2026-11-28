@@ -3,7 +3,7 @@ id: doc-5
 title: outbound-send
 type: specification
 created_date: '2026-09-25T11:58:00Z'
-updated_date: '2026-11-28T10:50:28Z'
+updated_date: '2026-11-28T11:44:43Z'
 ---
 # outbound-send Specification
 
@@ -132,6 +132,11 @@ destination's blacklist threshold — **except where attribution chose that part
 alone**, because blocking a destination is irreversible in practice and may not rest on a
 tiebreak.
 
+Only TP-status `0` is a positive report; every other status is negative, the temporary ones
+(`0x20–0x3F` and `0x60–0x7F`) included. A temporary status fails the message at once and
+SHALL NOT count toward the blacklist threshold, which only `0x40–0x5F` does. The failed
+message is no longer eligible for attribution, so a later report does not change it.
+
 This holds while reports are still expected. It SHALL NOT survive the timeout: a network
 that reports one segment of a multipart message and no more would otherwise leave every
 such message outstanding for ever, and the sweep would call a delivery a failure.
@@ -160,6 +165,10 @@ a delivery.
 #### Scenario: A message has no part records
 - **WHEN** `message_parts_all_delivered` is asked about a message with no part rows
 - **THEN** the answer is that parts are outstanding, not that all are delivered
+
+#### Scenario: A temporary status
+- **WHEN** a report carries a temporary TP-status, such as `0x24` or `0x63`
+- **THEN** the message becomes `failed` carrying the decoded status, and the destination's failure count is not incremented
 
 #### Scenario: A late negative report after expiry
 - **WHEN** a message swept to `expired` receives a negative report inside the window

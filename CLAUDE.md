@@ -29,7 +29,7 @@ Do not edit Backlog task, draft, document, decision, or milestone markdown files
 25.09.2026. Как устроено — `backlog/docs/capabilities/`; строки отложки
 `.claude/waiting` переехали задачами в колонку Backlog.
 
-В `openspec/changes/` остались каталоги ТОЛЬКО незакрытых заявок (SG-3, SG-4,
+В `openspec/changes/` остались каталоги ТОЛЬКО незакрытых заявок (SG-4,
 SG-7): там рабочие улики, на которые ссылаются задачи, а тесты читают
 `reach-people-in-messengers/captures/` и дельту `verify-by-inbound-contact`.
 Каталог уходит вместе с закрытием своей задачи; фикстуры — в `tests/` до
