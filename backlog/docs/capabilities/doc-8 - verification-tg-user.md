@@ -2,8 +2,8 @@
 id: doc-8
 title: verification-tg-user
 type: specification
-created_date: 2026-09-26 15:37
-updated_date: '2026-11-05T12:37:00Z'
+created_date: '2026-09-26T15:37:00Z'
+updated_date: '2026-11-28T10:50:28Z'
 ---
 # verification-tg-user Specification
 
@@ -15,8 +15,8 @@ the rungs the routing rule gives the number's operator. Code: `app/verification/
 (wiring and the ladder it continues into). Introduced by SG-32; verified live 26.09.2026
 (verification 7, `rung_ledger` row `message_id=-7`, `outcome=accepted`).
 
-Scope: this document covers only the `tg_user` rung. The rest of the verification door
-(`POST /verifications`, route selection, `/check`) is not yet described here; the
+Scope: this document covers only the `tg_user` rung. The verification door
+(`POST /verifications`, route selection, `/check`) is `phone-verification`; the
 consumer-facing contract is `docs/contracts/gmp-verification.md`.
 
 ## Requirements

@@ -3,7 +3,7 @@ id: doc-3
 title: delivery-dispatch
 type: specification
 created_date: '2026-09-25T11:58:00Z'
-updated_date: '2026-11-28T10:46:08Z'
+updated_date: '2026-11-28T10:50:28Z'
 ---
 # delivery-dispatch Specification
 
@@ -61,6 +61,18 @@ than `delivery_report_max_age_hours`, and the gateway SHALL NOT notify a status 
 arising from a report it did not attribute. An application is promised that a correction
 inside that window reaches it, not that one always arrives.
 
+A verification's outcome SHALL be pushed over these same per-application routes, and its body
+SHALL carry an explicit kind naming it a verification, with the verification's identifier in a
+field distinct from `id`. A receiver SHALL NOT be able to read a verification identifier as a
+message identifier: the two are separate sequences of small integers, and a body that looks
+like the one above with a foreign number in `id` is worse than an unrecognised body, because
+the receiver acts on it.
+
+A message that belongs to a verification SHALL NOT be pushed as a message status change; the
+verification notifies instead, so the application that asked for a verification never receives
+an identifier it has not seen. An application that has not created a verification SHALL never
+receive a notification for one.
+
 #### Scenario: A message is delivered
 - **WHEN** the delivery report for every part of message 42 (owned by app `app1`) arrives
 - **THEN** exactly one POST is made to app `app1`'s route with `"id": 42` and `"status": "delivered"` and `"error": null`
@@ -98,6 +110,14 @@ inside that window reaches it, not that one always arrives.
 #### Scenario: The expiry sweep expires several messages at once
 - **WHEN** one sweep moves five messages to `expired`
 - **THEN** five notifications are sent, one per message
+
+#### Scenario: A verification outcome is pushed over the same route
+- **WHEN** a verification owned by app `app1` is confirmed, failed or expired
+- **THEN** a POST is made to app `app1`'s configured route with a body naming its kind as a verification and carrying the verification's identifier outside `id`
+
+#### Scenario: A verification's own message does not notify twice
+- **WHEN** the message carrying a verification's code changes status
+- **THEN** no message-status notification is sent for it, and the application hears the outcome once, as a verification
 
 ### Requirement: Every notification carries the time of the status change
 
@@ -169,8 +189,16 @@ gateway fault.
 ### Requirement: Every status writer notifies
 
 Every code path that writes `messages.status` SHALL trigger a delivery notification, and
-a test SHALL enumerate those paths and fail when one of them does not.
+a test SHALL enumerate those paths and fail when one of them does not, except for messages
+belonging to a verification, which notify as verifications instead.
+
+Every code path that writes a verification's state SHALL likewise trigger a notification, and
+the same enumerating test SHALL cover those paths and fail when one of them does not.
 
 #### Scenario: A new status writer is added without a notification
 - **WHEN** a code path that sets `messages.status` is added with no delivery dispatch
+- **THEN** the test suite fails
+
+#### Scenario: A new verification state writer is added without a notification
+- **WHEN** a code path that sets a verification's state is added with no notification
 - **THEN** the test suite fails

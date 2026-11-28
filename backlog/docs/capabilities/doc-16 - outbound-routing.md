@@ -1,15 +1,21 @@
+---
+id: doc-16
+title: outbound-routing
+type: specification
+created_date: '2026-11-28T10:50:28Z'
+updated_date: '2026-11-28T10:50:28Z'
+---
+# outbound-routing Specification
+
 ## Purpose
 
-Which way out the gateway reaches a subscriber. There are three — the local modem, which
-carries arbitrary text; Telegram's Gateway API, which carries a verification code to a
-subscriber reachable in Telegram; and a vendor flash call, which carries four digits as the
-last digits of a calling number. This capability owns the choice between them, the rule that
-expresses it, the order in which the paid ones are tried, what a route is capable of carrying,
-and what happens when the choice cannot be honoured. It exists because the modem route has
-been withdrawn by operators before, at whole-estate scale, and the replacement must be
-reachable by configuration rather than by deploying code during an outage.
+Which way out an outbound item takes — the modem, Telegram Gateway or a flash call — decided
+by a configured rule keyed on the recipient's operator, with the gates and the money limits in
+front of the paid rungs. Code: `app/verification/` (`rule.py`, `ladder.py`, `placement.py`,
+`gates.py`, `limits.py`, `balance.py`, `refusals.py`). Merged from the `route-sends-by-operator`
+claim (SG-6) on 2026-11-28; the evidence annotations of that claim are in its git history.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Every outbound attempt is assigned exactly one route before it leaves
 
@@ -49,21 +55,9 @@ either does everything or does not participate at all.
 favour of `sms_out`, which states the direction the old name left to be inferred. The gateway
 SHALL hold exactly this vocabulary, and SHALL NOT carry a second one for the same choice.
 
-[partly backed · the vocabulary is `app/verification/routes.py` (the eight names, `call`
-absent and named as retired), and the verification half is `verification_rungs`, one row
-per rung with its own route, vendor reference and cost. **The message half arrived
-20.09.2026 with task 4.4a**: `messages.routed_route` and `messages.routed_operator`,
-written by `ModemManager._refuse` and by the passing branch of
-`_refuse_what_the_rule_routes_elsewhere` — that is, by the sender, before it hands
-anything to the modem, and on both outcomes. Guarded by
-`tests/test_send_path_operator_lookup.py`, and **`bite-lookup.sh` exists and runs since
-22.09.2026** (task 4.60): both red — the decision not recorded on the passing branch, and not
-on the refusing one.
-🔴 **Still unbacked: "SHALL NOT be carried by a route other than the one recorded" is not
-enforced for a message** — the column records what was decided, and nothing reads it back
-to check what carried it. Reading it back needs a second route to carry a message at all,
-and today only the modem does. Also unbacked: the mapping from route to the method an
-application is told about, which belongs to the verification door]
+[partly backed · for a message the recorded route is not read back: it records what was
+decided, and "SHALL NOT be carried by a route other than the one recorded" is held by the
+sender's own check of the rule, not by that field.]
 
 #### Scenario: A route is decided and recorded before transmission
 - **WHEN** a send or a verification is accepted
@@ -141,15 +135,6 @@ Two entries whose operator names normalise to the same thing SHALL be refused at
 Which of the two wins would otherwise be decided by the order of the list, invisibly, and the
 data already holds one operator under two spellings.
 
-[backed · `app/verification/rule.py`, guarded by `tests/test_routing_rule.py` and by
-**`bite-rule.sh`, written and run 22.09.2026** (task 4.60), eight red: exact-string matching in
-place of the fold, the ladder ordered "Telegram first" by the code, an accepted unknown route, a
-broken rule read as empty, an unanswerable rule guessing the modem, an accepted `app_id`, two
-spellings of one operator accepted at save time, and a `refuse` continuing into a ladder. The
-first is the dearest of the eight: `number_operators` holds МегаФон under two spellings — 120
-numbers and 57, read 08.09.2026 — so an `==` would route a third of the subscribers correctly
-and the rest to the route that has been rejecting them, silently]
-
 #### Scenario: An operator with a configured route
 - **WHEN** the rule routes МегаФон to `[tg_gateway, flash_call]` and a verification is requested for a МегаФон number
 - **THEN** the verification is routed `tg_gateway` first, and `flash_call` only if that rung declines it
@@ -213,9 +198,6 @@ row is blank; it announces itself as the vendor's `401` on the first live call, 
 rung a live call is one somebody paid for. Two rows are each pasted verbatim, and a missing
 half reports itself as unset.
 
-[backed · vendor reference read by layers 22.09.2026 and captured verbatim in
-`captures/ucaller-reference-2026-09-22.md`, which supersedes the 08.09.2026 reading]
-
 A rung skipped for a missing credential SHALL raise an operator alert on the configuration the
 gateway ships with, and the ladder SHALL then advance past it as it would past a decline. This
 is deliberately the lesser of two bad outcomes: refusing an operator's traffic outright because
@@ -230,15 +212,8 @@ rung leaves nothing to advance to, and the quiet answer — sending it over the 
 silent fallback this capability forbids everywhere else, reached here by exhausting a list
 rather than by deciding anything.
 
-[partly backed · the console half is `tg_gateway_token` declared `is_secret` in `app/settings_store.py`, rendered by `_settings_view_rows` (app/admin/router.py) as `configured`/`not set` with no value and no `value=` attribute, guarded by `tests/test_vendor_credentials.py` in both locales and by **`bite-credentials.sh`, written and run 22.09.2026** (task 4.60), four red across the three layers a secret can leak through: the credential declared not secret, the view handing its value on, the page rendering a `value=` attribute — `type="password"` hides characters from a glance and nothing from the page source — and the page ceasing to distinguish configured from unset. The guard enumerates credentials by the shape of the key (`_token`, `_key`, `_secret`, `_password`) rather than by name, so uCaller's covers itself when it arrives.
-
-**The environment half is backed** by `tests/test_credentials_do_not_live_in_the_environment.py` and by **`bite-credentials-not-in-the-environment.sh`, written and run 22.09.2026** (task 6.13 — until then the seven mutations named here were run by nothing, the second time in this change that a reference to a bite was a claim about the code nobody checked). Seven, split across the two environment surfaces because they break differently — `os.environ` in `app/`, and `BaseSettings(env_file=".env")` in `app/config.py`, where pydantic does the reading and there is no `os.environ` for a census to find: precedence asserted at the `Authorization` header that leaves for the vendor rather than at the store attribute, paired with the control that a key with no row *is* seeded, and with the blank row — the state every estate ships in, written by the first start, so that from the second start `.env` has already lost even where nobody configured anything.
-
-🔴 **The boundary has two surfaces and the obvious census sees one.** "Never in the environment" is a claim about every line in `app/`, so the readers are enumerated off the syntax tree — and that census reports a single sanctioned reader while `app/config.py` reads `.env` on every start through `BaseSettings(env_file=".env")`, with no `os.environ` anywhere in it for a census to find. A vendor credential declared there is the defect in its purest form: read from `.env` at every start, absent from the settings page, unchangeable without a restart. Both surfaces are asserted, the second as a whitelist of one — `admin_password` is the console's own door, kept in `.env` deliberately so that a bad settings write cannot lock an operator out of the page they would fix it from, and that is a gateway credential rather than a vendor's.
-
-uCaller's half now has a home: `ucaller_key` (secret, and covered by the guard above through the shape of its name) and `ucaller_service_id`, declared 22.09.2026, with the bearer assembled in `app/verification/ucaller.py` from both halves or from neither. Guarded by `tests/test_ucaller_credentials.py` and eight mutations in `bite-ucaller.sh` — the dot dropped, the halves swapped, one half accepted as a whole credential, the paste left unstripped, the reader taking the key twice, the secret declared not secret, the row shipped with a value, and the second half never declared. ✅ **Production reads the bearer, since 22.09.2026** (task 6.11): task 4.17 landed and 1.1 with it. `ucaller.configured_bearer()` is read by `app/verification/probes.py`, which registers a `flash_call` probe, and by `app/verification/placement.py`, which builds the carrier from it; the adapter is `app/verification/ucaller.py`, and this change bites it in `bite-flash-call.sh`.
-
-The rung-skipping clauses below are backed too: the skip and its alert are in `app/verification/ladder.py`, the ladder that advances past a rung with no carrier is the same file, and the setting that says which rungs exist is `app/settings_store.py`. What is still unbacked here is **a number**, not a path: no uCaller charge has been observed, every captured authorisation being a free test one]
+[scope · the two paid vendors. The `tg_user` rung reads `TG_API_ID`, `TG_API_HASH` and its
+session directory from the environment — see `verification-tg-user`.]
 
 #### Scenario: A credential placed in the environment after the first run
 - **WHEN** a vendor credential is written to `.env` for a key that already has a row in `settings`
@@ -275,8 +250,6 @@ rejecting them, and it would do so silently.
 The comparison SHALL NOT be built on SQLite's `upper()`, `lower()` or `LIKE`, all of which
 are ASCII-only in the shipped build and leave Cyrillic untouched. A measurement taken with
 `upper()` on 08.09.2026 undercounted МегаФон traffic by half before the mistake was caught.
-
-[unbacked · evidence for the two spellings: production `number_operators`, read 08.09.2026]
 
 #### Scenario: The other spelling routes identically
 - **WHEN** the rule names `МегаФон` and a number's stored operator is `МЕГАФОН`
@@ -330,25 +303,6 @@ Nothing SHALL be failed when the bound expires or the lookup raises. The unknown
 entry answers, whatever it is configured to be, and the item is recorded as having been
 routed without a known operator so the case stays countable.
 
-[normative · evidence: `app/lookup/operator.py` — `resolve_within_bound`, which **is** this
-requirement in one function: the cached operator used as it stands however stale, the bound
-spent only where there is no operator at all, and nothing ever failed for want of one. Both
-callers ask it: the sender through `ModemManager._operator_for`, and `POST /verifications`,
-which owes the synchronous resolve because its answer names a method. 🔴 **The door had its own
-unconditional `record_operator` until 22.09.2026** (task 6.4): a row 400 days old held the
-request for 3.01 seconds, and the budget being spent was `voxlink_timeout` — the patience of
-one HTTP call — rather than the routing bound. Two callers that must decide alike are one
-function, or they are one function and a copy that falls behind. `POST /sms/send` still spawns
-the lookup without awaiting it, which is the other half of the same decision.
-
-The countable half is `messages.routed_route` / `messages.routed_operator` for what the modem
-sends, and — since 22.09.2026, task 6.8 — `verifications.routed_operator` for what a ladder
-carries: a verification borne by `tg_gateway` or `flash_call` creates no `messages` row at all,
-so on the paid rungs the case this clause exists for was recorded by nothing. It is written
-once per walk and **before** the refusals, and the unknown case is the word `?` rather than a
-NULL, because a NULL cannot tell "routed for nobody" from "written before the column existed".
-· tests/test_send_path_operator_lookup.py · tests/test_ladder_walk.py · conf: high]
-
 #### Scenario: A first-time number whose lookup has not resolved
 - **WHEN** a message is addressed to a number with no row in `number_operators`
 - **THEN** it goes over the unknown-operator route without being failed for it, and the absence of the operator is recorded
@@ -373,15 +327,13 @@ message body at all, the wording being Telegram's rather than ours.
 **Adding the third route therefore does nothing for the applications that are not sending
 codes.** `gmp_app`, which sent 63 of August's 111 МегаФон messages and is growing, sends free
 text with links, and neither paid route has a field to put it in. The ladder widens how a
-*code* reaches a МегаФон subscriber; it does not narrow what this change costs the other
-applications, and that cost is stated in the proposal unchanged.
+*code* reaches a МегаФон subscriber; it does nothing for the applications that send free text.
 
 An item whose assigned route cannot carry it SHALL NOT be handed to that route, SHALL NOT be
 rerouted to another, and SHALL NOT be attempted. It SHALL be refused with a reason naming the
 route and what it cannot carry.
 
-The alternative — quietly sending such a message over the modem instead — is the automatic
-failover this change refuses, arrived at by accident rather than by decision.
+The alternative — quietly sending such a message over the modem instead — is the automatic failover this capability refuses, arrived at by accident rather than by decision.
 
 **The route an item is assigned is the first one its entry names, and only it.** The
 requirement forbids rerouting in the same sentence as it forbids attempting, so an entry
@@ -395,18 +347,8 @@ cost of having taken the narrow side is a refusal an operator sees on the first 
 rather than a silence they find out about later.
 
 **A route this gateway has not declared able to carry an item carries nothing.** The
-three messenger ways out are named in the vocabulary with no adapter behind them and no
-wire contract anybody here has read; "not a paid rung" is not "mine", and a sender that
+messenger ways out `max_user` and `app_bot` are named in the vocabulary with no adapter behind them (`tg_user` has one, and carries a verification code only); "not a paid rung" is not "mine", and a sender that
 read it that way would put free text out over a route the rule did not name.
-
-[normative · evidence: app/verification/routes.py:74-111 (`_CARRIES`, `carries`) ·
-app/modem/manager.py:558-653 (`_refuse_what_the_rule_routes_elsewhere` and `_refuse`,
-called at the head of `_send_one` before `encode_submit` and before the modem gate) · app/verification/refusals.py:49 (counted and
-alerted on `routing`, which ships on) · tests/test_send_path_refuses_an_uncarryable_route.py
-· the scenario below in which the modem **does** carry a code is backed from 21.09.2026 by
-app/verification/sms_carrier.py and app/verification/probes.py (`_sms_out_probe`), tasks
-4.17b and 4.17c; before them the rung was named everywhere and could carry nothing
-· conf: high]
 
 #### Scenario: Free text addressed to an operator routed to the call route
 - **WHEN** an application sends arbitrary text to a number whose operator is routed `flash_call`
@@ -476,7 +418,7 @@ Two consequences follow, and both are normative:
    carrying its `request_id`.** It SHALL NOT be abandoned, and SHALL NOT be repeated with the
    same `request_id`, which the vendor answers with an error rather than a second message.
 
-   **One exception, and it is named rather than discovered (task 6.5, 22.09.2026): a
+   **One exception, and it is named rather than discovered (22.09.2026): a
    verification that ended between the confirmed check and the send SHALL NOT be sent.** The
    code it would carry no longer exists — it is destroyed at every terminal ending — so the
    send would either have to resurrect a secret this capability spends its whole length
@@ -496,8 +438,7 @@ reported balance has no name to look for.
 🟢 **The decline this whole ladder is built on is spelled `PHONE_NUMBER_NOT_AVAILABLE`, and
 that spelling comes from a captured refusal rather than from any document.** The vendor's
 reference names exactly one error string — `ACCESS_TOKEN_INVALID` — and for "this subscriber
-is not in Telegram" says only that "an appropriate error will be returned". Task 1.7, run
-20.09.2026 against a real working number whose owner has no Telegram, is what closed the gap:
+is not in Telegram" says only that "an appropriate error will be returned". A live probe run 20.09.2026 against a real working number whose owner has no Telegram, is what closed the gap:
 `{"ok": false, "error": "PHONE_NUMBER_NOT_AVAILABLE"}`, on HTTP 200, charged nothing. The
 gateway SHALL recognise it as a decline of the **subscriber**.
 
@@ -522,33 +463,11 @@ decline against the rung: a rung that appears to decline every subscriber is a r
 be taken out of the rule for the wrong reason.
 
 **Whether a message the Gateway accepted and then failed to deliver within its `ttl` escalates
-to the `flash_call` rung is not decided by this change.** Until the owner decides it, such a
+to the `flash_call` rung has not been decided.** Until the owner decides it, such a
 verification SHALL fail with that reason and SHALL NOT be escalated. The safe default is the
 one that cannot spend money on a decision nobody has taken; the argument for the other is that
 the fee is refunded anyway, and it is a real argument, which is why this is an open question
 and not an omission.
-
-[backed · live samples captured 20.09.2026 by task 1.7 and kept in `captures/`: `probe-1.7-check-declined.json` (the decline, free), `probe-1.7-check-able.json` (the confirmation, `request_cost: 0.01`, `remaining_balance: 99.99`) and `probe-1.7-send.json` (the send carrying the returned `request_id`). Guarded by `tests/test_tg_gateway_adapter.py`. Two halves remain on the vendor reference and are marked where they are asserted: that a second call with the same `request_id` is refused rather than billed, and that an undelivered message is refunded at the end of its `ttl` — no sample shows either, and `is_refunded` has now been absent from ten captures running. The driver itself —
-`app/verification/ladder.py` and `app/verification/tg_carrier.py` — is guarded by
-`tests/test_ladder_walk.py` and `tests/test_tg_gateway_carrier.py`. **`bite-ladder.sh` (nine)
-and `bite-carrier.sh` (eight) exist and run since 22.09.2026**, task 4.60, and between them turn
-all seventeen red: gates that do not run first and a gate's refusal ignored, the order held in
-the code as "Telegram first", silence recorded as a decline, the bound handed to each rung
-again, the rung's row not saying it is in flight, a rung that carried and then failed advancing,
-the verification named after the first rung tried, the last rung's silence failing the
-verification instead of leaving it in flight — and on the carrier, the rung bought below the
-vendor's `ttl` floor, that refusal counted against the subscriber, the fee recorded only after
-the send, a constant `ttl` handed to the vendor, a failed send advancing, the outcome map
-collapsing a refusal of *us* into a decline, both loud refusals passing silently, and the
-control that a carrier which never carries is caught.
-
-⚠️ **Two of the seventeen had to be re-aimed, and both lessons generalise.** Mutating the
-*value* of an outcome constant (`REFUSED = "declined"`) proves nothing: the guard compares the
-outcome against that same constant, so the mutation is the identity on the test's own data. The
-place that distinguishes a refusal of us from a decline is the carrier's `_OUTCOME` map, and
-that is where the mutation now lives. And a script that ran only its own file's tests reported
-"carried and then failed advances the ladder" as a survivor, because the guard for it lives in
-the *other* file — so both scripts run both files, since the property crosses the boundary]
 
 #### Scenario: The subscriber is not reachable in Telegram
 - **WHEN** `checkSendAbility` answers `ok: false` with `PHONE_NUMBER_NOT_AVAILABLE`
@@ -629,8 +548,6 @@ changeable without a restart, by the same means as the rule.
 
 **Owner's decision of 18.09.2026.** It was raised by the critic round of 11.09.2026 as a
 finding left for the owner rather than written as a norm; it is now written as one.
-
-[backed · `apps.may_spend`, added by `app/db/migrate.py` as an `ALTER` so that its default reaches the rows already there; the gate is `gates.entitlement_gate` in `app/verification/gates.py`, read per call so that no restart is needed; operated at `POST /admin/apps/entitlement`. Guarded by `tests/test_paid_entitlement.py` and `tests/test_admin_apps.py`, including a test that builds the table in its pre-change shape, populates it and then migrates. ✅ **Reachable since 22.09.2026** (task 6.11): the door that walks the paid ladder is in this change after all — `POST /verifications/{id}/route` in `app/api/router.py` calls `placement.place`, which asks `gates.for_paid_ladder`, which is where `entitlement_gate` stands. The router is mounted in `app/main.py`. The claim it replaces — "the gate has no production caller" — was true when written and expired the day the door landed, silently: **a statement that nothing calls something is refuted by the next wiring and nothing goes red**, which is the whole of why it is worth re-reading annotations against the code]
 
 #### Scenario: An application without the entitlement
 - **WHEN** an application whose entitlement is off requests a verification for an operator routed to a paid ladder
@@ -720,17 +637,6 @@ route "the vendor is out of credit" was unambiguous; with two it is the question
 has to answer before they can act, and answering it by reading a log is the difference between
 a two-minute top-up and an outage.
 
-[partly backed · the spend ceiling is `gates.ceiling_gate` in `app/verification/gates.py`, counting `verification_rungs` over `routes.PAID_ROUTES` in rolling windows, with `verification_paid_per_hour` and `verification_paid_per_day` as its settings; guarded by `tests/test_spend_ceiling.py`. 🔴 The shipped numbers are measured rather than chosen — read from this gateway's own live database on 20.09.2026: 2391 messages between 17.04.2026 and 20.09.2026, 601 of them to МегаФон (both spellings matched by hand, since `upper()` is ASCII-only in this build and counts 397 of the 601). The busiest МегаФон hour in five months held 20 messages and the busiest day 47; a verification may consume two paid rungs, so the worst load ever observed is about 40 attempts an hour and 94 a day, and the ceilings of 100 and 300 sit above that with room while stopping a runaway in minutes. The vendor-credential and out-of-credit halves stay unbacked on the uCaller side, which has no adapter (task 4.17, blocked on task 1.1). 🔴 **"SHALL NOT be transmitted over the other route" is guarded as the absence of *automatic* failover, and measurement is what fixed that reading** (task 4.14, `tests/test_vendor_failure_spares_the_modem.py`, and **`bite-modem.sh` exists and runs since
-22.09.2026** (task 4.60), five red: the modem appended to the tail of the walk, the modem tried
-once nothing has carried — the sneaky form the stand is built for — both loud refusals passing
-silently, an unplaceable refusal read as a decline of the subscriber, and the control that
-reading *every* refusal as a refusal of us withholds a modem that ought to carry): driven directly, `ladder.walk` does carry a verification over an `sms_out` rung when the rule names one behind a paid rung, and that is configuration with an operator's name on it rather than a fallback. What the gateway guarantees, and what is now guarded, is that the rungs attempted are exactly `rule.route_for`'s answer — nothing is appended when a vendor refuses us for credentials or for want of credit, and when every rung the rule named has refused, the verification fails rather than finding its way onto the modem. 🟢 **The owner settled on 20.09.2026 that a rule naming `sms_out` behind a paid rung is not honoured on a refusal of *us*, and that is now implemented** (task 4.14a, `ladder._MODEM_ROUTES` and the withholding branch of `ladder.walk`, `WITHHELD` recorded as the rung's outcome). Guarded by the same file and by **`bite-withhold.sh`, written and run 22.09.2026**, six red:
-the withholding removed, the norm reaching too far to a decline of the *subscriber*, the
-withholding applied to every modem walk at all, the withheld rung not recorded, a second alert
-raised on the one event, and the reason ceasing to name the withheld rung. The second of those
-turns the **positive control** red rather than a negative assertion, and that is what keeps the
-rule narrow enough to leave a working modem working]
-
 #### Scenario: The vendor rejects our credentials
 - **WHEN** a vendor answers with an authentication error
 - **THEN** nothing is sent over the modem instead, the operator is alerted with that vendor named, and the existing retry rules apply
@@ -762,20 +668,6 @@ the rule will still be in force, and the applications that do not send codes wil
 refused — with nothing on any screen to say so. A count is the difference between a rule that
 is reviewed and a rule that is forgotten.
 
-[backed · `app/verification/refusals.py`, counting rows of `route_refusals` grouped on the
-folded operator name (`rule.fold` — NFKC + casefold, in Python, never in SQL), reachable at
-`/admin/stats` beside the message counters and under the same period control. Guarded by
-`tests/test_route_refusals.py` and by **`bite-refusals.sh`, written and run 22.09.2026** (task
-4.60), thirteen red: the refusal not counted at all, grouped on the unfolded name, the
-application or the route dropped from the row, an unresolved operator left unnamed, the alert
-hung on `notify_send_errors` — off on a stock install, and every install with this defect is a
-stock install — deduplicated per item and then per operator alone, a changed entry not
-restarting its review period, a dropped entry still watched, the period hard-coded, the report
-firing every tick, and `*`/`?` pulled into it. ✅ **Counted is produced, since 22.09.2026** (task 6.11): both halves of the old warning are
-false now. `ladder.walk` is called in production by `app/verification/placement.py`, reached
-from the selection door; and `refusals.record` has a second caller of its own — the send path
-in `app/modem/manager.py`, which is the one that produces the measured seventy a month]
-
 The count SHALL be answerable per application as well as per operator: it decides whether to
 call the developer of a particular application or to drop the rule, and "seventy refusals"
 answers neither.
@@ -804,17 +696,6 @@ A refusal SHALL reach the operator on the configuration the gateway ships with. 
 depend on a notification toggle that is off by default — `notify_send_errors` is such a toggle
 — and it SHALL be deduplicated on the operator and the route rather than raised once per
 refused message, since the measured traffic is about seventy refusals a month and rising.
-
-[backed · `refusals.record` raises it on the `routing` category, which `notify_routing_errors`
-carries and which ships **on** — `notify_send_errors` is untouched by this path — with
-`dedup_extra=f"refused:{folded operator}:{route}"`. The review report is `refusals.review_step`,
-hourly from `main.py` as the non-essential `routing-review` loop, bounded by the
-`operator_route_review_days` setting (30) and raised at most once per period per operator.
-Guarded by `tests/test_route_refusals.py`, which drives the real `notify` over a fake notifier
-so the toggle is exercised rather than stepped over, and by the mutations above — the alert
-moved to the default-off toggle, the dedup key losing the route, losing the operator, and
-dropped entirely; the review reported on every tick; the baseline entries reported; and the
-review period hard-coded]
 
 #### Scenario: Refusals accumulate against an operator
 - **WHEN** three applications are refused for one operator over a day

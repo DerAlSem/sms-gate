@@ -1,12 +1,23 @@
+---
+id: doc-17
+title: phone-verification
+type: specification
+created_date: '2026-11-28T10:50:28Z'
+updated_date: '2026-11-28T10:50:28Z'
+---
+# phone-verification Specification
+
 ## Purpose
 
-Verifying that a person holds a particular phone number: the request, the code, the choice of
-how to deliver it, and the answer to "is this the code the person was given". It exists
-because delivery is not something the gateway can promise — an operator withdrew it for one
-whole network on 06.09.2026 and has withdrawn it entirely before — so the application must be
-able to ask for a number to be verified without knowing, or caring, which route carried it.
+The verification door: `POST /verifications`, `POST /verifications/{id}/route`,
+`POST /verifications/{id}/check`, `GET /verifications/{id}` — what an application may ask, what
+the gateway promises about the code, the vendors' outcomes and the cost. Single rungs are
+described in `verification-flash-call` and `verification-tg-user`, retention in
+`verification-retention`, the way out per operator in `outbound-routing`. The inbound rungs of
+`verify-by-inbound-contact` are not described here: that claim is not finished (SG-7).
+Merged from the `route-sends-by-operator` claim (SG-6) on 2026-11-28.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: A verification request names only the number, and the gateway answers with the method
 
@@ -17,16 +28,7 @@ request it already knows it cannot fulfil in order to fail it afterwards. The me
 **chosen from what is offered**, at `POST /verifications/{id}/route`, and that door answers
 with what became of the choice.
 
-🔴 **The door is two-step, and this paragraph said one-step until 22.09.2026 (task 6.12).**
-Two requirements of this same delta contradicted each other and the code followed the later
-one: "Selecting a rung the gateway places walks the ladder inside that selection" is written
-around a separate act of selection — offered, selected, recorded, walked — and cannot exist
-under a door that chooses the method itself. The contract has carried four doors since it was
-written (`docs/verification-api.md`), and an application written against the older paragraph
-would send `POST /verifications`, read a 200, look for a method that is not there, and wait
-for a call nobody placed. The single-step form is the one that had to go: the ladder is the
-thing this change is about, and a ladder walked without the consumer choosing where it starts
-places a paid route nobody picked.
+The door is two-step on purpose: the ladder is walked only after the consumer has chosen where it starts, so that no paid route is placed that nobody picked. Which rungs an application is never offered is `verification-tg-user` ("An application may be denied rungs").
 
 The response SHALL describe what the person must do — expect a message in Telegram, or expect a
 call and read its last four digits, or expect an SMS — and SHALL NOT expose which SIM, modem or
@@ -40,10 +42,7 @@ identity. The reserve path `verify-by-inbound-contact` is the same case in the o
 it must name the number the subscriber texts — and this capability SHALL remain the single
 owner of `POST /verifications`, `POST /verifications/{id}/route`,
 `POST /verifications/{id}/check` and `GET /verifications/{id}`, a method being a variant
-within it rather than a capability of its own. The selection door was missing from this list
-until 22.09.2026 (task 6.12) while being required by another requirement of the same delta,
-carried by the contract and mounted in the router: a list of doors is a claim about the code
-like any other.
+within it rather than a capability of its own. 
 
 Because the paid route is a ladder, the method named in the response is the rung that actually
 accepted the verification, not the first rung attempted. An application told to expect a
@@ -77,8 +76,7 @@ way a person writes it and is not wrong anywhere else in this estate, because ev
 normalises on the way in; this one does not, and the failure it produces is mute: the
 subscriber dials an address that reaches nothing, the window closes, and the verification
 reports itself expired, which is indistinguishable from a person who simply never called.
-Checking it when it is saved rather than when it is used is the same reasoning already settled
-for the callback address in this change — otherwise the refusal arrives hours later, from
+Checking it when it is saved rather than when it is used is the same reasoning already settled for the callback address — otherwise the refusal arrives hours later, from
 somewhere else, and names the wrong thing.
 
 **It SHALL be additive**, and additive is a property of the schema rather than a claim in a
@@ -86,37 +84,6 @@ commit message: a consumer written before the field SHALL still be able to const
 the response. That is guarded against the model itself and not only through the door — the door
 always supplies the field, so a guard driven through HTTP stays green whether the default
 exists or not, and the promise would break with the whole suite passing.
-
-[backed · `app/api/schemas.py` (`RouteOffer.number`), `app/verification/routes.py`
-(`Offer.number` and `_number_for`, keyed on the same set the instruction's own precondition is
-keyed on, so field and sentence cannot disagree) and both response sites in
-`app/api/router.py`. Guarded by `tests/test_the_call_rung_is_reachable.py` and bitten by
-`bite-the-number-as-data.sh` — four mutations: the field assembled and dropped at the door, the
-number returned on every rung, the field disagreeing with the prose, and the default removed.
-The contract carries it in `docs/verification-api.md`. The rest of this requirement — the shape
-of the door itself — is backed by the same file and by `tests/test_verification_api.py`.
-
-**The normalisation of the gateway's own number is backed since 22.09.2026, tasks 4.64 and
-6.3.** `gateway_msisdn` is a validated setting **type** (`msisdn`) rather than a free string, on
-the precedent of `callbackbase` in this same change, so that a second door saving settings
-cannot be a door that forgot it — and 🔴 **one was, for as long as this annotation had claimed
-it could not be**: `seed_from_env` wrote the value of an environment variable raw, past both
-`normalize_raw` and `validate_raw`. It is the door a fresh estate goes through, and
-`gateway_msisdn` is a key this change invented, so the first deployment on any live estate
-lands in that branch and no other. It now runs the same pair; a value that does not validate is
-not stored at all, the shipped default stays in force, and the next start complains again
-rather than being silenced by a row nobody typed. A type is: a national spelling is rewritten to E.164 on the way in and a non-number
-is refused at the save. Blank still saves, because blank is the shipped state of an estate with
-no number and the rungs are then simply not offered. Guarded by
-`tests/test_the_gateways_own_number_is_normalised_when_saved.py`, which asks both the setting
-and the real door. `bite-the-number-normalised-when-saved.sh` turns **eight** red: the type back to a
-free string (the defect as found), validated but not rewritten — the form of evidence this
-change has repeatedly found worthless — rewritten but not refused, the control that blank stays
-savable, 🔴 **the check moved to the use instead of the save**, and three more since 22.09.2026
-for the second door (task 6.3). That last one was expected to
-leave the door green and did not, which is the finding: the field is normalised while the
-sentence beside it is still built from the same raw value, so the fix at the use produces exactly
-what this requirement forbids in its own paragraph — a field that disagrees with its sentence]
 
 #### Scenario: The gateway's own number is saved in a national spelling
 - **WHEN** the gateway's number is saved written the way a person ordinarily writes it
@@ -166,22 +133,6 @@ The `flash_call` route is the one exception, and it runs the other way: there th
 four digits of a number the vendor allocates, so what the gateway supplies is a request rather
 than a decision. That case is governed below.
 
-[backed · the refusal is `VerificationCreateRequest.refuse_a_supplied_code` in
-`app/api/schemas.py`, which rejects before a row exists; the distinct-code half is
-`_new_code(await queries.open_codes_for(phone))` in `app/api/router.py`. Guarded by
-`tests/test_the_code_and_who_may_spend_it.py`, and **`bite-code.py` exists and runs since
-22.09.2026** (task 4.60): its first four turn red here — the supplied code accepted, the code
-minted without asking what is live, the live set read and then ignored, and the control that a
-code live on *another* number is not this number's business.
-🔴 **The distinct-code half was unguarded until 21.09.2026** — the inherited guard asserted
-what `open_codes_for` reports and never that the second code differs, so `_new_code(set())`
-left the suite green. A guard written the obvious way would have been little better: with ten
-thousand codes, two random draws collide once in ten thousand runs, so the source of digits is
-scripted and the collision made certain. The state is reachable — measured: `POST
-/verifications` refuses only a blocked number and a ladder that can prove nothing, and the
-vendors' per-number window is evaluated when a rung is walked, not when a verification is
-opened]
-
 #### Scenario: An application tries to choose the code
 - **WHEN** a verification request supplies its own code
 - **THEN** the request is rejected
@@ -219,13 +170,6 @@ free to drift:
   per-number limits. Every minute a verification stays open is a minute in which the person
   asks again, and asking again is what walks into that block.
 
-⚠️ **This diverges from the integration contract drafted for the parking developer**, which
-states ten minutes to the end user and carries an `expires_at`. 🔴 **That draft was never sent** —
-the owner's word, 18.09.2026 — so there is no agreement to renegotiate and no party waiting on
-one: the draft moves to meet this norm before it is handed over, which the owner will do once
-the shape is settled. Task 3.1 carries it. Nothing here may be built as though a developer had
-agreed to anything.
-
 Where a route's vendor holds its own expiry, the gateway SHALL set it from the verification's
 remaining lifetime rather than from a constant of its own. On `tg_gateway` that is `ttl`, whose
 supported range is 30 to 3600 seconds, so five minutes sits inside it; setting it to anything
@@ -243,32 +187,6 @@ conditional update, on the rows it changed, and SHALL NOT be decided by reading 
 writing it back. The gateway already refuses that shape elsewhere for the same reason: a
 concurrent writer moves the state between the read and the write, and a person at a barrier
 double-taps `Confirm` as a matter of course.
-
-[partly backed · the matcher is `queries.check_verification` in `app/db/queries.py`, both
-halves single conditional updates. Guarded by `tests/test_the_code_and_who_may_spend_it.py`
-and six of `bite-code.py`'s mutations, run since 22.09.2026: each of the three conditions on
-the confirming update deleted in turn, the code itself dropped from it so that any answer
-confirms, the wrong answer costing no attempt, and the order of the two last words reversed so
-that a verification out of both time and attempts reports the newer one. **The vendor-facing scenarios — the `ttl` handed to
-`tg_gateway` and the vendor's own code-checking endpoint — are backed elsewhere and not
-here.**
-
-🔴 **Two of the three conditions on the confirming update were held by a second filter below
-them.** `status = 'pending'` and `attempts < ?` can each be deleted and nothing reddens,
-because a terminal verification has already had its code nulled and the update fails on
-`code = ?` instead. The guarantee is real and it is held by one line; the day destruction is
-deferred — which is what task 4.30 is about — it would be held by none. The guards therefore
-put the code **back** into a terminal row before offering it, which is the only way to assert
-about the condition that is not the one already proved.
-
-🔴 **The answer lied in one reachable state, and task 4.10a is what it cost.** The attempt
-ceiling is a setting: lowering `verification_max_attempts` while verifications are open leaves
-rows pending with more attempts spent than the limit now allows, and such a row answered
-`expired` while sitting inside its deadline — the one thing that had not happened, and the
-requirement asks the answer to say *which* of the three it is. It now answers
-`no_attempts_left`. A row that is both out of time and out of attempts is called `expired`:
-the deadline is the older word and the one the application was told at creation. That
-precedence is a choice and is guarded as one]
 
 #### Scenario: The right code
 - **WHEN** the code the person read from the calling number is checked
@@ -351,25 +269,6 @@ record the `ucaller_id` of any answer that carries one whatever `status` says, a
 both envelope shapes. ⚠️ The observation is from the vendor's **test** number, which it serves
 as a simulation; whether a live failure to connect answers in the same shape is not
 established, which is why both shapes are required rather than the observed one.
-
-[backed · live samples 22.09.2026, both outcomes, in `captures/uc-1.3-*.json` with their
-findings in `captures/ucaller-samples-1.3.md`; the vendor reference of 08.09.2026 re-read by
-layers on 22.09.2026 and captured in `captures/ucaller-reference-2026-09-22.md`. The parser
-is `app/verification/ucaller.py` and the rung is `app/verification/flash_carrier.py`, guarded
-by `tests/test_ucaller_adapter.py`, `tests/test_flash_call_carrier.py` and
-`tests/test_the_call_rung_is_reachable.py`, with 14 and 18 mutations in
-`bite-ucaller-adapter.sh` and `bite-flash-call.sh`.
-**Still unbacked: the `-1` bound.** `call_status: -1` was not observed once — both outcomes
-arrived already resolved — so how long the gateway waits for it rests on the reference alone.
-⚠️ **And the bound is the ladder's rather than a number of this rung's own**, which the
-reference makes the ordinary case rather than the exotic one: the vendor takes up to a minute
-and the ladder ships with ten seconds, because a person is standing in front of a synchronous
-request for all of it. An outcome that resolves afterwards is read by
-`flash_carrier.resolve_outstanding`, from the sweep that announces every other ending and
-before the expiry in the same pass (task 4.17e, `tests/test_the_call_outcome_that_arrives_late.py`,
-11 mutations in `bite-late-call-outcome.sh`). Past the verification's own lifetime the rung
-stops being chased and keeps saying `unresolved`, which is the truthful record rather than a
-reading]
 
 #### Scenario: The vendor refuses without saying so in `status`
 - **WHEN** `initCall` answers `status: false` with no `error` and an allocated `ucaller_id`
@@ -454,11 +353,9 @@ person. That does not make the rungs interchangeable, and it does not reorder th
 means the two rungs will never be equally well evidenced, and a comparison of their success
 rates is comparing two different measurements.
 
-[normative · live samples captured 18.09.2026 and 20.09.2026 in `captures/`. 18.09, free, to the account holder's own number: delivery `sent`→`delivered` in one second, `read` at 71 s; the number echoed back without its leading `+`; `verification_status`, `is_refunded` and `remaining_balance` absent from responses that do not need them; revocation inert. ⚠️ The 18.09 reading of `request_cost: 0` with `remaining_balance: 0` is superseded — the zero was the account's real balance, not evidence about the field. 20.09, billed, to a third party (`probe-1.7-*`): the subscriber is reachable, the decline is spelled `PHONE_NUMBER_NOT_AVAILABLE`, revocation sets `verification_status: expired` while leaving `delivery_status` at `delivered`, and one `updated_at` serves two delivery statuses. · conf: high for both paths on everything the samples touch; the refund remains untouched by any sample]
-
 🔴 **Two different fields say `expired`, they mean different things, and one of them is about money.** Settled 20.09.2026 by re-reading the vendor's reference against the sample. `DeliveryStatus.status` carries `sent`, `delivered`, `read`, `expired` and `revoked`; `VerificationStatus.status` carries `code_valid`, `code_invalid`, `code_max_attempts_exceeded` and `expired`. So the scenario below is watching the right field for what it claims — **delivery** expiry, which is the one the refund is tied to — and the sample's `verification_status: expired` beside a `delivery_status` of `delivered` is coherent rather than contradictory: the message arrived, and the revocation closed the code window.
 
-The gateway SHALL therefore never record or act on a bare `expired`: every reading of that word SHALL name which of the two fields it came from. **Backed in code since 22.09.2026 (task 6.7):** the vendor's delivery expiry is recorded on the rung as `delivery_expired` (`_outcome_word` in `app/verification/tg_callback.py`, every other word of the vendor's going in as its own), and the gateway's own window writes `reason = 'window_expired'` while the verification's **status** stays `expired`, that being the field the word belongs to. Until then both were bare, and the console printed them on one line — `v.status`, `v.reason` and `r.outcome` all reading `expired` — out of two unrelated facts. Bitten by `bite-expiry-names-its-field.sh`, three red, the third being the control that renaming everything loses `delivered`, `read` and `revoked`. Delivery expiry means the fee comes back and nothing reached the subscriber; verification expiry means the code window is shut and says nothing about money or delivery. A ledger that confused them would refund a verification that was delivered, or charge for one that never arrived.
+The gateway SHALL therefore never record or act on a bare `expired`: every reading of that word SHALL name which of the two fields it came from.  Delivery expiry means the fee comes back and nothing reached the subscriber; verification expiry means the code window is shut and says nothing about money or delivery. A ledger that confused them would refund a verification that was delivered, or charge for one that never arrived.
 
 #### Scenario: The message is delivered
 - **WHEN** the vendor reports `delivery_status.status` of `delivered`
@@ -494,7 +391,7 @@ verification without the code ever reaching the person — the same guarantee th
 requirement protects, given away at a different door. The endpoint is public by necessity: the
 vendor has to reach it.
 
-This does not reopen the uCaller webhook. `inboundCallWaiting` stays out of this change because
+This does not reopen the uCaller webhook. `inboundCallWaiting` stays out of this capability because
 its payload is not documented, and a parser may not be written from guesses; the difference here
 is that the Gateway's callback body, its headers and its signature scheme are all in the
 vendor's reference. A rejected callback SHALL be counted, because a run of them is either an
@@ -510,24 +407,6 @@ actually spent, which is the one direction the ledger is elsewhere written to fo
 the previous credential is honoured for a grace period, or the loss is merely made visible, is
 the owner's to decide — but it SHALL NOT be left unsaid, because the day it happens the
 refusals look exactly like an attack and the missing refunds look like nothing at all.
-
-[partly backed · the door is `handle_callback` in `app/verification/tg_callback.py` over `callback_verifies` in `app/verification/tg_gateway.py`, guarded by `tests/test_tg_callback.py`: all three endings of this requirement are driven with a real HMAC rather than a stubbed check, and each rejection is asserted to leave both the verification's status and the carrying rung's recorded outcome untouched **and** to be counted. Seven mutations bite — the count dropped, the timestamp window dropped, the signature not compared, the accepted branch not recording, a stale callback recording the rung anyway, and the window narrowed to one direction. Two of those were live holes found by biting a suite that was already green: a rejected callback could write the rung, and a timestamp arbitrarily far in the **future** was accepted, which is a replay window with no far edge. 🔴 **The vendor reference half is unchanged and still unbacked by any observation** — no callback has ever arrived, because no request has yet been made that had one to report. Reference: Telegram Gateway API, callback headers `X-Request-Timestamp` and `X-Request-Signature`, read 18.09.2026 and re-read 20.09.2026, which records the computation the earlier reading left as a name: `data_check_string = X-Request-Timestamp + "\n" + post_body`, `secret_key = SHA256(api_token)`, and the header is `hex(HMAC_SHA256(data_check_string, secret_key))`. 🟢 **The owner settled the rotation on 22.09.2026: the loss is made visible, not softened.** No
-previous credential is honoured for any grace period, so the signature check is not weakened by a
-second, and the cheap half was taken at the same time. `tg_gateway.callback_refusal` now answers
-*which* half refused — `stale` or `signature` — and `tg_callback.rejections` counts them apart, so
-a run of clock skew, a run of forgeries and a credential rotation stop being one number. A
-refusal on the **signature** raises one deduplicated alert naming both readings and carrying the
-count of rungs still awaiting a report (`queries.rungs_awaiting_report`), which is exactly the
-set of messages whose refunds a rotation drops. Guarded by `tests/test_tg_callback.py`;
-`bite-rotation-is-not-an-attack.sh` turns eight red.
-
-🔴 **Two of those eight were holes in the guards written the same hour, and both were found by
-the bite rather than by review.** The *order* of the two checks was unasserted: verified
-signature-first, anything outside the window that is also badly signed counts as a credential
-problem — which hands anyone who can reach this public door the credential alarm as a tool, by
-posting stale garbage. The window is what already made that traffic harmless. And the count in
-the alert was asserted only as "a number": it took a stand holding a rung that had already
-reported and a rung that was never bought to assert that neither is counted as being at risk]
 
 #### Scenario: A callback that does not verify
 - **WHEN** a callback arrives whose signature does not verify
@@ -563,22 +442,6 @@ mechanism whose whole input arrives from outside is invisible to every test that
 what was handed to the vendor. The parameter carrying it had a blank default, and every caller
 there had ever been took it.
 
-[backed · the address is assembled by `tg_callback.url_for` over `tg_callback.PATH`, which is
-the same name `app/api/router.py` registers the door under, and is supplied at
-`placement.carriers_for`; `tg_carrier.carrier` takes `callback_url` with **no default**, so a
-caller that does not decide it fails on the signature rather than silently. Guarded by
-`tests/test_where_the_vendor_reports.py`, which reads back what reaches the adapter rather
-than what the carrier returns, and checks the path against the live route table rather than
-against the source. Reference: Telegram Gateway API, read by layers 21.09.2026 — `callback_url`
-is "An HTTPS URL where you want to receive delivery reports related to the sent message, 0-256
-bytes", and the *Report delivery* prose phrases every mention around the request ("if you
-provided one"). The account side was read the same day and the same way: zero occurrences of
-`callback` or `webhook` in the raw HTML of `gateway.telegram.org` or in `/js/gateway.js`, whose
-API-settings form enumerates what it submits — `{account_id, ip_list}` — with `ip_list` five
-times over as the positive control. · conf: high on our half; **the vendor's half remains
-unobserved — no callback has ever arrived**, and it cannot be observed without a paid message
-to a real person]
-
 #### Scenario: The vendor is told where to report
 - **WHEN** a message is bought on `tg_gateway` and a public address is configured
 - **THEN** the vendor is given the address of the callback door this gateway serves
@@ -607,7 +470,7 @@ our counter has reset and theirs has not — and the gateway confidently places 
 costs the subscriber ten hours.
 
 **Telegram's reference publishes no rate limits at all, and that SHALL NOT be read as their
-absence.** The gate this change works under says a vendor's reference binds what we may assert
+absence.** The external-contract gate says a vendor's reference binds what we may assert
 about it, and silence is not a statement that a limit does not exist — it is the absence of one.
 The per-number limits configured here SHALL therefore be applied to the **ladder as a whole**
 rather than to the `flash_call` rung alone. They exist to keep a person from being blocked by a
@@ -619,49 +482,6 @@ The window SHALL be counted **rolling backwards from now** rather than as a cale
 the count SHALL be taken over the rung attempts of both paid routes rather than over
 verifications: what the vendor counts is an authorisation placed, and one verification places
 more than one — that is what a ladder is.
-
-[backed · the enforcement is `app/verification/limits.py`, and since 22.09.2026 (task 4.62)
-it is **taken where the rung is recorded** rather than assembled into a list of gates:
-`limits.claim` is the single conditional statement `ladder.walk` writes a paid rung with, so
-a caller that assembles the gate list by hand cannot spend the subscriber's ten hours by
-forgetting. Guarded by `tests/test_per_number_limits.py` — eleven tests with four positive
-controls, covering both paid rungs counted together, a rolling window against a calendar day,
-the allowance being written as well as decided, and the limits following their settings rather
-than the source. `bite-limits.sh` turns its seven red against the new shape: the window
-counting one paid rung, the gap dropped, either ceiling dropped, a calendar day instead of a
-rolling window, the vendor's numbers hard-coded, and the phone dropped from the selection.
-
-**Backed from the door as well since 22.09.2026, task 4.12.** That half could not be asked
-before: until the call rung existed, "no call is placed" passed against a gateway that had
-no way to place one either. `tests/test_the_call_rung_is_reachable.py` now drives real HTTP
-through the real registry, rule and placement and counts `ucaller.init_call` itself — the
-method that spends the money and starts the vendor's ten-hour block — and
-`bite-window-from-the-door.sh` turns **eleven mutations** red: the gate left out of the
-assembly, the gates handed in empty, the gates never run, their refusal ignored, the gap
-dropped, the wait unnamed, the window counting one paid rung instead of both, the refusal
-answered as a success, the refused verification left hanging with its route claimed, our own
-refusal recorded as a vendor's rung, and a gate that refuses everything.
-
-**The enforcement's own mutations are bitten too, since 22.09.2026** — `bite-limits.sh`, seven
-of them: the window counting only the call rung, the gap dropped, either ceiling dropped, a
-calendar day instead of a rolling window, the vendor's numbers hard-coded instead of read, and
-the phone dropped from the selection so that every number counts as one.
-
-⚠️ **One of those seven does not bite around the clock, and that is a property of the test
-rather than of the mutation.** `test_the_daily_window_is_rolling_rather_than_a_calendar_day`
-places its attempts twenty hours back, so under a calendar day they fall on "yesterday" only
-while the hour in UTC is below 20; after 20:00 UTC that mutation is legitimately green. The
-script prints the current UTC hour beside the run so the result cannot be read wrongly.
-
-🔴 **That script was written on 22.09.2026 and the note here named it long before it existed.**
-Checked against the working tree and against every commit reachable from any ref: no such file
-had ever been committed, so the seven mutations it claims were never run by anything. The
-lesson generalises past this requirement — **a reference to a bite is a claim about the code
-like any other, and is verified the same way.**
-
-The **numbers** remain the vendors' reference rather than a measurement: uCaller read
-08.09.2026, Telegram Gateway read 18.09.2026, and no live sample shows either vendor
-enforcing anything]
 
 #### Scenario: A second attempt too soon
 - **WHEN** a verification is requested for a number eight seconds after the previous one
@@ -706,8 +526,7 @@ nothing may branch on it on the strength of a guess.
 **It is also unreachable today, and that is the more useful half of the statement.** Nothing in
 this gateway retries `initCall`: a carrier is called once per rung row, the ladder does not
 re-enter a rung, and no restart path replays one. So a reader for `exists` would be a guard
-that is green because its branch cannot be entered — the shape this change has already paid for
-three times. When the path is built, or when a paid probe produces the first sample carrying the
+that is green because its branch cannot be entered — a shape this project has already paid for more than once. When the path is built, or when a paid probe produces the first sample carrying the
 field, the norm to write is that a deduplicated call SHALL NOT be recorded as a fresh attempt:
 it was neither placed nor charged a second time, and counting it would spend both ceilings twice
 for one authorisation.
@@ -730,23 +549,11 @@ verification's id and its method rather than with a bare refusal. The idempotenc
 the vendor's side of a lost response; it does nothing for an application that lost ours and is
 left holding a ringing phone with no id to check a code against.
 
-[unbacked · vendor reference: `initRepeat`, `unique` (UUID v4), read 08.09.2026 and again by
-layers 22.09.2026.
-🔴 **And the free repeat may not exist for this account at all.** Measured 22.09.2026:
-`initRepeat` answered `405 Method Not Allowed` on both documented call forms, GET and POST,
-including a call made while `getInfo` still reported `repeatable: true` — where an expired
-window is coded `11` and an exhausted allowance `12`, neither of which was ever returned. The
-reference marks every free-repeat field `deprecate` while `/limits/` still promises two
-repeats. Not yet conclusive: nobody watched the window be open in the same second as the
-refusal, and the separating probe is named in `captures/ucaller-samples-1.3.md`.
-**The clause above already fails safe** — a repeat is offered only once a live sample
-establishes that the vendor repeats from the same number, and no such sample exists — so a
-dead `initRepeat` costs this requirement its first paragraph and nothing else: the gateway
-opens a new verification and says the digits changed.
-⚠️ **`getInfo`'s field set is not stable for one `ucaller_id`**: read again minutes later, the
-same authorisation returned `repeatable: false` and **no `repeat_times` at all**. A reader that
-treats `repeat_times` as present because `repeatable` once was `true` breaks on an ordinary
-expiry rather than on a vendor fault. Both captures are kept side by side]
+[partly backed · read from the code on 2026-11-28. Backed: the idempotency key per attempt
+(`ucaller.idempotency_key` over the rung) and `initRepeat` never being called. **Unbacked:**
+there is no repeat door, and `POST /verifications` does not look for an open verification on
+the number — a second request opens a second one with its own code instead of answering with
+the first one's id, and the previous one is not closed.]
 
 #### Scenario: The person asks for the call again while the vendor refuses to repeat
 - **WHEN** a repeat is requested and the vendor's `initRepeat` is unavailable
@@ -774,21 +581,6 @@ The owning application SHALL be able to learn that a verification was confirmed,
 expired, by a push to the route already configured for it in `delivery_dispatch`, or by
 asking `GET /verifications/{id}`. A push SHALL be distinguishable from a message status push,
 so that a receiver cannot mistake a verification id for a message id.
-
-[backed · `push_verification` in `app/verification/dispatch.py`, announced by
-`announce_verification_outcomes` and guarded by
-`tests/test_verification_outcome_reaches_the_app.py`. 🔴 **Naming the kind was not enough and
-the code was fixed here, not the requirement.** The body said `"object": "verification"` and
-still carried the verification's number in `id` — the field the message contract names its own
-subject in — and `failed` and `expired` are words both bodies use, so a receiver keyed on `id`
-and `status`, which is the whole of the older contract, acted on it. The subject now travels in
-`verification_id` and `id` is absent. The guard compares a **real** message push against a real
-verification push rather than against a remembered description of the message body, and asserts
-the verification's number appears in exactly one field; five mutations bite, including one that
-moves the message contract underneath it — `bite-the-push-is-not-a-message.sh`, **written and
-run 22.09.2026** (task 6.14: until then nothing ran them, `bite-late-call-outcome.sh` driving
-the same file of tests but about a late call outcome). Measured on a file-backed database: message 1 and
-verification 1 collide from the first row of each table]
 
 #### Scenario: The outcome is pushed
 - **WHEN** a verification is confirmed and the application has a configured route
@@ -849,17 +641,6 @@ and its missing floor costs nothing; reporting it on every start would teach an 
 ignore the channel that also carries "this vendor is running out". The same argument the
 refusal report makes for leaving `*` and `?` out of its own.
 
-[backed since 22.09.2026 · the owner's decision of that day is the channel: a check at startup
-**and** `notify`. `balance.report_unwatched_rungs` is awaited in `app/main.py`'s lifespan before
-anything can be verified, and both unwatched branches of `balance.observe` now wake the operator
-through `notify` rather than `logger.warning`. Guarded by `tests/test_balance_floor.py`, where
-the startup half is asserted **as an AST** — an `await` of that name inside `lifespan` and before
-the `yield` — because `assert "<name>" in source` goes green on an import line, and a check that
-runs after the yield runs at shutdown. `bite-nobody-is-watching.sh` turns seven red: no check at
-startup at all, the check moved past the `yield`, either unwatched branch dropped back into the
-log, and the two controls that a rung with a floor and a rung with no credential are **not**
-reported]
-
 🔴 **The vendor-side balance is the only ceiling that applies to a stolen credential, and it
 SHALL be held deliberately small.** This is the owner's decision of 22.09.2026, and it is a norm
 rather than an operational habit because the reasoning is invisible from the code: this
@@ -902,8 +683,6 @@ charged at the vendor without our ever learning the `request_id`. Such a fee can
 and cannot be refunded. It is the only class of spend this design cannot attribute to a
 verification, and if it is not counted it appears as a balance that drifts for no reason.
 
-[partly backed · the floor is `app/verification/balance.py`, held per vendor from `tg_gateway_balance_floor` and `flash_call_balance_floor`, read by the carrier from a **confirming** ability check and from nowhere else; guarded by `tests/test_balance_floor.py`, which drives the carrier through a check reporting 2.5 and a send reporting 9999 and asserts the floor fires on the check's number. The refund lowering the spend is `record_rung_delivery` in `app/db/queries.py`, guarded by `tests/test_refund_lowers_spend.py`. **uCaller half: the reading is now backed, the number is not.** `getInfo` answers `cost` and `balance` on every enquiry — live samples 22.09.2026 — and `balance` is the balance **before** this operation is charged, so `app/verification/ucaller.Info.balance_after` subtracts `cost` and the carrier watches that rather than the vendor's figure; watched as it stands the floor would fire one verification late, which mutation 9 of `bite-flash-call.sh` turns red. What stays unbacked is the **number**: every authorisation captured was a free test one at `cost: 0.00`, no charge has been observed, and the floor ships at zero because any other value would be a guess dressed as a setting. **The refund half remains backed by no observation at all**: `is_refunded` has been absent from ten captures running, no message has been left to expire unread (task 1.8), and the path cannot be reached by a probe — a confirming check states the subscriber is reachable, so only a subscriber confirmed reachable and then not reached gets there. The tests drive the recording directly and claim nothing about having seen one]
-
 #### Scenario: The balance runs low
 - **WHEN** one vendor's reported balance falls below the configured floor while the other's is healthy
 - **THEN** the operator is alerted once within the dedup window, with that vendor named, before verifications start failing
@@ -919,24 +698,6 @@ verification, and if it is not counted it appears as a balance that drifts for n
 #### Scenario: A fee that bought nothing
 - **WHEN** an ability check does not answer within the bound
 - **THEN** it is counted as possibly-charged spend attributable to no verification, and the count is readable beside the attributed spend
-
-[backed since 22.09.2026 · tasks 6.9 and 6.10, and found as an absence rather than as a
-defect: `SUM(cost)` appeared nowhere in `app/`, and the three scenarios below had nothing
-behind them. `queries.verification_spend(period)` answers per paid route with four numbers —
-attempts, spend, refunds, and **possibly-charged as a count and never a sum**, because an
-ability check that did not answer inside the bound has no figure to add, only a number of times
-it happened; folded into the spend it would be a guess, and left out altogether it is the
-balance that drifts for no reason. `queries.verification_spend_by_app(period)` answers who
-spent it, from the application recorded on each verification. Both are rendered at
-`/admin/stats`, under the same period control as every other counter, because "readable" is a
-screen and not a query; the month is this estate's rolling thirty days, for the reason
-`app/periods.py` gives. Refunds need no subtraction here — `record_rung_delivery` already
-lowered the refunded row to zero — and free rungs are absent rather than listed at zero, a row
-of zeros under the modem inviting the question of which vendor it is with. Guarded by
-`tests/test_what_verifications_cost_is_answerable.py` and by
-`bite-what-verifications-cost.sh`, five red, one of which found the guard's own hole: the page
-prints the same figure twice, once per route and once per application, so an assertion written
-on the number stayed green with the per-route table wired to an empty list]
 
 #### Scenario: A month's spend is answerable
 - **WHEN** an operator asks what the call route cost last month
@@ -986,49 +747,6 @@ it arrives with that person's number rather than with a verification id.
 A refund lowers the recorded spend to nothing rather than leaving an asterisk next to it, and a
 screen that helpfully prints what was originally charged restores the asterisk it replaced.
 
-[partly backed · the console half is `queries.verifications_for_phone` and
-`queries.rungs_for_verifications`, rendered under the conversation in the expanded row of
-`/admin/messages`; guarded by `tests/test_admin_verifications.py` and by **`bite-verif-view.sh`, written and run
-22.09.2026** (task 4.60), five red: the query starring its columns, the number ceasing to
-filter, no rung reaching the page, the block never populated, and the row losing the anchor the
-guard finds it by. `verifications_for_phone` lists its columns rather than starring them, and that is the
-guarantee rather than a style: the code must reach no screen. The storage itself is
-`verify-by-inbound-contact`'s.
-
-**The retention half is backed** by `queries.prune_verifications`, called last in
-`announce_verification_outcomes` and therefore from the sixty-second verification tick,
-under `verification_retention_days` (30). Guarded by `tests/test_verification_store.py`
-and `tests/test_verification_outcome_reaches_the_app.py`, over the tick rather than over
-the announcer, and by ten mutations.
-
-🔴 **Two holes, both invisible to a green suite, measured 21.09.2026.** The prune could be
-deleted from the announcer outright and nothing reddened: the query was guarded and its
-*placement* was not, which is how a retention rule becomes a comment on a gateway that
-stays up. And the prune removed the verification while leaving its rungs — `verification_
-rungs` carries no foreign key and no retention of its own, so the surviving half was the
-vendor's reference for a message placed to a subscriber, kept for the life of the database
-and reachable by nothing, since every reader of that table goes through a live
-`verification_id`. The rungs now go with the verification, in `prune_verifications` and
-nowhere else, together with the orphans a database written by the old code already holds.
-
-**The ownership half is backed** — `queries.get_verification` and every conditional update in
-`check_verification` are scoped by `app_id`, so a stranger's call is answered as a missing
-verification and spends nothing. Guarded by `tests/test_the_code_and_who_may_spend_it.py` over
-all three verbs with a **valid** token of another application, paired with the positive control
-that the owner's own three calls answer, and by two of `bite-code.py`'s mutations — the read
-unscoped, and the **confirming update** unscoped.
-
-🔴 **The second of those found a hole rather than confirming a guard, on 22.09.2026.** Widening
-`app_id` on the confirming update turned nothing red: the guard through the door offers only a
-*wrong* code, so `code = ?` refuses the update whatever the ownership says, and the door's own
-prior read answers 404 before the matcher is reached — two filters standing in front of the one
-being asserted. The matcher is now asked **directly**, with a stranger's `app_id` and the
-**right** code, paired with the control that the owner's identical call confirms. The state is
-reachable: a code is shown to a person, and a person can be induced to read it out. **The
-secret-destruction half is backed** by the same file, over all three terminal endings in one
-run rather than one of them: the rung-failure ending is the one the inherited guards missed,
-though it is where every walked ladder arrives when nothing carried the code]
-
 #### Scenario: The state outlives the process
 - **WHEN** the gateway restarts while a verification awaits the vendor's outcome
 - **THEN** the verification is still there and is resolved or recorded as unknown, not silently dropped
@@ -1062,50 +780,6 @@ that habit across, and a code returned here lets an application confirm a verifi
 the call ever reaching the person — which is the whole guarantee, gone. The gateway also has
 live paths that would carry it out: notifications relay message text to Telegram, and the
 admin console renders it.
-
-[backed · the response half is enumerated from the router rather than from a list — **every
-response model on it**, so that the next door added to this capability is covered by the guard
-that exists rather than by one nobody wrote.
-
-🔴 **It read "every response model on a `/verifications` path" until 22.09.2026, and the door
-that leaked was the one that prefix excluded** (task 6.1). The `sms_out` rung composes the code
-into a real `messages` row owned by the same application, and `GET /sms/{id}` answered it back
-with the text in it: reproduced end to end by the conformance sweep — an application opened a
-verification, walked the ids next to its own last send, read the code out of the response and
-confirmed the verification with it, the message never having reached the person. The unit of
-counting was the defect: the norm counts **API responses**, the guard counted paths under one
-prefix. The border is now in `queries.get_message`, the single place a `messages` row leaves to
-the owning application — `verification_id IS NULL`, and the door answers 404 rather than a
-stripped text, because the code is destroyed at every terminal ending while the digits in the
-text live for ever. `RouteSelectResponse` is the
-single sanctioned exception and it belongs to a **rung**. The destruction half is `code = NULL`
-on all three terminal endings, in `check_verification`, `fail_verification` and
-`expire_due_verifications`. Guarded by `tests/test_the_code_and_who_may_spend_it.py` and nine
-of `bite-code.py`'s mutations, run since 22.09.2026 and driven over a path where the code
-genuinely travelled to the vendor; the last two are the message door — opened to every message,
-and closed to all of them as the control.
-
-🔴 **The sweep's ending was unguarded until that run, and the way it hid is worth more than the
-fix.** Dropping `code = NULL` from `expire_due_verifications` turned nothing red. The guard said
-"all three terminal endings" and held three — but counting by *writer* and counting by *ending*
-are different sets, because `check_verification` holds two of them, so the confirmed and the
-exhausted endings were both covered and the sweep's was not. It is also the ending of **the
-person who never got the call**, which is the commonest of the four and the one nobody comes
-back to. The guard now drives four.
-
-🔴 **A field-shaped guard cannot hold this requirement, and task 4.22a is what it cost.**
-`reason` is free text on both the verification and its rungs, it is filled from a vendor's
-error string and from an exception's message, and neither is ours to write. Measured
-21.09.2026: a reason carrying the code reached `GET /verifications/{id}` and the console's
-expanded row with the whole suite green. The remedy is `_without_the_code` at the **write**
-border in `app/db/queries.py` — the readers are many and a census of readers is never complete,
-while there is exactly one place such text becomes stored. The code is replaced visibly rather
-than removed, so an operator can tell something was taken out.
-
-⚠️ One of the three writers, `record_verification_rung`, has no caller that reaches it with a
-reason today — `ladder.walk` writes that row before it has anything to say. It is guarded by
-calling the border directly, because an unreachable scrub with no guard on it is the shape that
-gets deleted as dead code]
 
 #### Scenario: The code is not in the response
 - **WHEN** a verification is created or asked about
@@ -1164,55 +838,9 @@ listed: they are taken at the statement that records a **paid** rung, so a walk 
 rung in it never asks them. The requirement stands over both shapes — what it forbids is a
 money question asked of a walk that spends no money, wherever the question lives.
 
-[backed since 22.09.2026 · `gates.for_paid_ladder` takes the walk's `rungs` and has no default
-for them, and `placement.place` reads the ladder once and hands the same list to both the walk
-and the gate list, so the two answers cannot drift. Guarded by
-`tests/test_a_free_walk_is_not_asked_about_money.py`, driven through the real door on stock
-settings — the entitlement is **not** granted in that fixture, which is the whole subject — with
-a control on each half: the paid walk is still refused, the blacklist is still asked at the gate
-(blocked *after* the verification is open, so it is the gate and not the door that answers), and
-an unblocked number still walks. `bite-free-walk-asks-no-money.sh` turns five red: the gate list
-assembled unconditionally as it was before, the decision taken on the **first** rung rather than
-the rungs that remain, money never asked at all, the blacklist dropped from the free branch, and
-the list assembled from the rung the consumer named instead of the ladder that follows it. 🔴 The
-second and the fifth are the two this guard exists for — a rule may name a free rung ahead of a
-paid one, and every neighbouring guard stays green on both: the door test holds the entitlement
-on for the whole file, and the modem-rung test never reaches the door at all]
-
 A refusal here SHALL end the verification with that reason, like any other gate's: the route
 was claimed before the walk, so a door that merely answered and left the verification open
 would leave a route claimed with nothing placed.
-
-[backed for the blacklist and for the call · the blacklist is checked in
-`app/api/router.py` **before anything is created**, guarded by
-`tests/test_verification_api.py` with a positive control on the same door. That ordering is
-measured rather than reasoned about: moving the check to *after* `create_verification` — so
-that a blocked number is refused having had a row opened, a live code minted and every probe
-spent — left the **whole suite** green, because the guard that existed asserted the 422 and
-the word `blacklist` and nothing about having opened nothing.
-
-**The call half is backed since 22.09.2026, task 4.21, and could not be asked before it:**
-it is about a *call* that fails to connect, and until the account and the adapter existed
-there was no call to fail. `record_permanent_fail` has exactly one caller in the application
-— the modem's delivery-report path — and `tests/test_a_failed_call_is_not_a_bad_number.py`
-drives both of the call rung's failing endings against a live database and asserts the count
-does not move: the carrier's own not-connected branch, and `resolve_outstanding`, which
-reaches the same ending a minute later for the rung the ladder stopped waiting on. The
-property is an **absence**, so the mutations are inverted — they write in what must not be
-there: `bite-call-is-not-a-bad-number.sh` turns six red, the count advanced from either
-ending, the count touched at all on a call that *did* connect, a block lifted by a failed
-call, and the two controls that the counter is alive and that the threshold still blocks.
-
-**Normalisation is backed at this door since 22.09.2026** —
-`tests/test_the_call_rung_is_reachable.py` drives the national spelling through the real door
-and asks what became of it, rather than asking whether a validator is present: the verification
-is opened on the normalised number, and the paid rung is offered, which it can only be if the
-operator resolved. Paired with the control that both spellings are offered the same ladder.
-`bite-normalised-before-the-operator.sh` turns three red — the validator removed from this
-door, the validator kept but reduced to an existence check that returns the input unchanged,
-and the conversion broken at its shared source. Before this, the backing was "the validator is
-visible in the code", which is the one form of evidence this change has repeatedly found
-worthless: it does not guard the line's removal]
 
 #### Scenario: A blocked number is asked to verify
 - **WHEN** a verification is requested for a number the gateway holds blocked
@@ -1236,8 +864,7 @@ worthless: it does not guard the line's removal]
 
 ### Requirement: Accepting a verification is bounded and does not hang on the vendor
 
-Every call to the vendor SHALL be bounded by a configurable timeout. `POST /verifications`
-SHALL answer with the verification's id and its method within that bound; a vendor that has
+Every call to the vendor SHALL be bounded by a configurable timeout. The selection of a route SHALL answer with the verification's id and its method within that bound; a vendor that has
 not answered SHALL leave the verification in a stated in-flight state rather than failing the
 request, and its outcome SHALL reach the application by the ordinary push or poll.
 
@@ -1261,8 +888,6 @@ The gateway already refuses to make acceptance wait on a slow thing it does not 
 one existing outbound lookup for the same reason. Without a bound the parking app's HTTP
 request hangs on uCaller's, the person watches a spinner, the app times out its own client,
 and the call may well have been placed and charged in the meantime.
-
-[unbacked · bounded-external-call precedent: voxlink_timeout in app/settings_store.py]
 
 #### Scenario: The vendor is slow
 - **WHEN** the vendor has not answered within the configured bound
@@ -1294,7 +919,9 @@ nobody chose — on this ladder, a paid one. Rungs behind it are the ladder cont
 is what a ladder is; and because it settles inside the one answer, the person is never told
 to watch Telegram and then moved somewhere else.
 
-**A selected rung the rule does not name for that operator SHALL be carried alone.** The
+**One exception: `tg_user`** stands in front of the rule and continues into the operator's ladder (`verification-tg-user`). Rungs an application is denied are dropped from the walk there too.
+
+**Any other selected rung the rule does not name for that operator SHALL be carried alone.** The
 owner's decision of 21.09.2026. The offer has already stated that this rung can prove it
 will carry this number, and the rule is a statement about an operator's traffic rather than
 about a verification whose route a consumer chose by hand — so the choice is honoured, and
@@ -1347,76 +974,18 @@ the ladder the right to advance at all — the same defect the paragraph above f
 deeper. Every *other* request still counts them, which is what this requirement asks for: what
 the vendor counts is an authorisation placed, and one verification places more than one.
 
-[backed since 22.09.2026 · `queries.claim_paid_rung` is one `INSERT … SELECT … WHERE` carrying
-all three limits as clauses, and `ladder.walk` writes every paid rung through it; the
-per-number question is **not** in `gates.for_paid_ladder` at all, so the guard hands `walk` an
-empty gate list on purpose. Guarded by
-`tests/test_the_numbers_limits_are_taken_in_one_act.py`, where two walks for one number are
-driven concurrently and the vendor is counted — controlled by two walks for two *different*
-numbers, which must both be carried. `bite-limits-in-one-act.sh` turns five red: the paid row
-written unconditionally (the defect as found), 🔴 **the decision and the record split into two
-statements with the same conditions** — the mutation the whole file exists for, and the one a
-test asserting merely that a limit exists would stay green on — the count reading the walk's own
-rungs, the claim's refusal ignored, and the control that a claim refusing everything satisfies
-"the vendor was contacted once" perfectly]
-
 **The one bound SHALL be handed to each rung as what is left of it, and each carrier SHALL
 hold it as a deadline rather than as a duration.** A rung that calls its vendor more than once
 SHALL give the second call what is left of the bound, not the whole of what it was handed:
 handing the same number to both is how one rung spends the ladder's budget twice, and the
 phrase "applies the bound to its own vendor calls" is satisfied by exactly that wrong
-implementation — which is why it no longer says so. 🔴 The two carriers in this change already
-disagree on this point, and the disagreement is invisible to every guard that only asks whether
+implementation — which is why it no longer says so. 🔴 Two carriers once disagreed on this point, and such a disagreement is invisible to every guard that only asks whether
 the bound reached the vendor. The ladder does not abandon a rung by force, and that is
 deliberate: cancelling a carrier between a confirmed ability check and the record of its
 `request_id` would leave a fee nobody can attribute. The guarantee therefore rests on the
 carriers, and a carrier that omits the bound SHALL NOT silently fall back on a vendor
 method's own default — which on this vendor is five seconds for the check and ten for the
 send, fifteen against a bound that may be one.
-
-[backed since 22.09.2026 for the deadline · `tg_carrier.carry` takes
-`deadline = time.monotonic() + seconds_left` on entry and hands `deadline - time.monotonic()`
-to both vendor calls, which is what `flash_carrier` has always done. Guarded by
-`tests/test_the_bound_is_a_deadline_not_a_duration.py`, where the ability check is made to
-spend a measured part of the bound and the send's **own timeout argument** is read back — the
-assertion is about the number the second call was handed, not about the door's wall-clock,
-which would be measuring the test harness. `bite-bound-is-a-deadline.sh` turns four red: the
-send handed the whole duration again (the defect as found), the send floored at `0.1` — which
-satisfies "the second call got less" while breaking the rung outright, and is why this guard
-carries a positive control rather than one inequality — the deadline taken as zero, and the
-check floored instead of given what remains]
-
-[backed · the door is `select_verification_route` over `app/verification/placement.py` in
-`app/api/router.py`, the re-pointing is `queries.set_carrying_route`, and the bound is the
-setting `verification_ladder_bound` (10 s, a ceiling: the Gateway answers in 178–285 ms over
-the wired path and times out at fifteen seconds on the failed-over one). Guarded by
-`tests/test_the_door_that_walks_the_ladder.py`, sixteen tests, and by the verify run described
-in `HANDOFF.md` — a file-backed database with real migrations driven through the real router,
-41 claims provoked rather than read. **Twenty mutations bite**, among them the four an
-implementation naturally writes: the claim winning over the rung that carried, the bound
-hardcoded instead of read, the gates handed in empty, and the ladder started at the top of
-the rule.
-
-🔴 **The first sentence of this requirement was broken by the one reader of the rule that had
-no `except`** (task 6.2, 22.09.2026). `placement.ladder_from` let `UnreadableRule` out of the
-door: the selection answered **500**, and the verification stayed `pending` with its route
-claimed and no rungs — offered, selected, recorded and left unplaced, which is what the first
-line forbids by name. Both other readers of the rule refuse instead (the sender and the probe),
-and so does this one now: the refusal travels the channel a gate's refusal travels, a 422 and
-an ending on the verification. Reading the unreadable as an *empty* rule is refused here for
-the reason they give — a diverted operator's traffic would go straight back to the route that
-is rejecting it, and here that route is a paid one. Bitten by
-`bite-the-rule-at-the-selection.sh`, three red. ✅ **The second rung is `flash_call` and it is carried** — tasks 4.17 and 1.1 are both
-closed, `app/verification/flash_carrier.py` carries it and `app/verification/placement.py`
-puts it in the carrier map whenever a uCaller bearer is configured.
-
-🔴 **This annotation said the opposite until 22.09.2026, and the correction is the dangerous
-one of the five in task 6.11.** It promised that a subscriber the Gateway declines ends in a
-loud skip; on an estate with a uCaller key that subscriber is **called, and the call is paid
-for**. An annotation is a claim about the code like any other, and "nothing carries it yet" is
-the shape that expires without a sound: the wiring that refutes it turns nothing red. The
-loud-skip path is still there and still guarded — it is what an estate with no uCaller key
-gets — but it is no longer what this rung does]
 
 #### Scenario: The rung the consumer chose is actually placed
 - **WHEN** a consumer selects the Telegram rung for a subscriber the Gateway will confirm
@@ -1464,8 +1033,6 @@ not be computed. The gateway resolved exactly this for messages with a sweep and
 notification per row, and `delivery-dispatch` already carries the enumerating test as a
 standing requirement.
 
-[unbacked · sweep precedent: the message expiry sweep, app/db/queries.py:749-769]
-
 #### Scenario: Nobody ever comes back with a code
 - **WHEN** a verification passes its deadline with no check attempted
 - **THEN** the sweep expires it and the application is notified once
@@ -1505,12 +1072,10 @@ Refusing at accept rather than at compose matters for money as much as for tidin
 time the request has passed the entitlement and the ceiling, and on a ladder it may already have
 bought a rung. A missing template is knowable before any of that.
 
-A template SHALL be validated when it is saved: it SHALL carry exactly one placeholder, the
-code, and a template carrying none, carrying it twice, or carrying an unknown placeholder SHALL
-be refused at save time. A template that silently drops the code sends a person a message with
+A template SHALL be validated when it is saved: it SHALL carry exactly one of `{code}` or `{code_words}`, and a template carrying none, carrying one twice, carrying both, or carrying an unknown placeholder SHALL be refused at save time. A template that silently drops the code sends a person a message with
 nothing in it to type.
 
-An application named by two entries SHALL be refused at save time. Which of the two wins
+Two entries for one pair of application and rung SHALL be refused at save time (the pair is described in `verification-tg-user`). Which of the two wins
 would otherwise be decided by the order of the list, invisibly — the same argument the routing
 rule makes about two spellings of one operator.
 
@@ -1524,7 +1089,7 @@ template is operator-supplied text, and a formatter would read every brace in it
 `{0}` reaches into the arguments and `{a.b}` into attributes — so a wording typo would become a
 failed send at the moment a person is waiting for a code.
 
-The template governs the `sms_out` route only. `tg_gateway` has no message body to supply —
+Templates govern the rungs that carry a code inside our words, `sms_out` and `tg_user`. `tg_gateway` has no message body to supply —
 `sendVerificationMessage` takes a `code` and no text — and `flash_call` carries no text at all, so an
 application without a template SHALL still be served by those rungs. The refusal follows the
 rung, not the application.
@@ -1543,25 +1108,6 @@ text of ours anywhere. Refusing that at accept is the same requirement's other h
 NOT accept a request it already knows it cannot fulfil" — read backwards into a request it
 can.
 
-[partly backed · the save-time half is `app/verification/template.py`, reached as the typed
-setting `verification_templates` through `validate_raw`/`normalize_raw` in
-`app/settings_store.py` and rendered as a textarea on the settings page; guarded by
-`tests/test_verification_template.py` and by **`bite-template.sh`, written and run 22.09.2026**
-(task 4.60), nine red: a template with no placeholder, with two, with an unknown one, a blank
-one, one application named twice, an unreadable setting read as absent rather than refused
-loudly, a formatter interpreting the template, and each of the two wirings into the settings
-layer removed. The shipped default is
-**empty**, so an estate that configures nothing refuses every `sms_out`-carried code rather than
-sending wording nobody chose.
-🟢 **The refusal at accept is backed from 21.09.2026** (task 4.47): `app/verification/routes.py`
-(`needs_our_words` and `carries_a_code_without_our_words`, beside `_CARRIES` because it is a
-property of the route) and the door in `app/api/router.py`, which asks it of the offers that
-are left rather than of the rule. Guarded by `tests/test_verification_api.py` with three
-positive controls — the same estate with a template, the same estate with a paid rung
-available, and the inbound rungs — and by seven mutations, among them the conjunction losing
-its `carries` half, which is unreachable through the door and held directly in
-`tests/test_send_path_refuses_an_uncarryable_route.py`]
-
 #### Scenario: An application with no template asks for an SMS-carried verification
 - **WHEN** a verification is requested by an application with no template, and every rung still available for that number carries a code only inside wording of ours
 - **THEN** it is refused at accept with a reason naming the missing template, no verification is opened and no message is composed
@@ -1574,8 +1120,8 @@ its `carries` half, which is unreachable through the door and held directly in
 - **WHEN** a template with no code placeholder is saved
 - **THEN** the save is refused with that reason
 
-#### Scenario: One application with two templates
-- **WHEN** a list naming the same application twice is saved
+#### Scenario: One pair with two templates
+- **WHEN** a list naming the same application and rung twice is saved
 - **THEN** the save is refused, because which of the two wins would be decided by the order of the list
 
 #### Scenario: The stored templates cannot be read
@@ -1591,7 +1137,7 @@ application as message statuses. The verification's own outcome SHALL be derived
 application under the verification's id.
 
 The call route has this: `call_status: 0` fails the verification and the application is told.
-The modem route, which carries every operator except the one this change moves, has no such
+The modem route, which carries every operator the rule does not move to the paid routes, has no such
 rule — and the modem has a dozen ways to fail that are already named and handled. Without
 this, a code the network has already refused to carry leaves the person waiting at the barrier
 until a deadline, and the application learns nothing until then. It also closes the hole in the
@@ -1609,30 +1155,6 @@ naming a paid rung in the reason, on a message the modem was perfectly able to c
 spending the verification's one placement to say so. Ordinary text for that operator SHALL
 still be refused, which is what makes this a carve-out for the ladder's decision rather than a
 hole in the rule.
-
-This is also **the only state in which task 4.1's first half is reachable at all.** At
-placement it cannot be built: `sms_carrier` is the only thing that creates a
-verification-owned message, it runs only where `ladder.walk` walks to `sms_out`, and
-`placement.ladder_from` walks `sms_out` only where the rule named it or the consumer chose it
-— so a guard written against placement is green and empty. Reached through time, the answer is
-the opposite of what that task predicted, by the owner's decision of 21.09.2026.
-
-[backed · evidence: app/verification/sms_carrier.py (the rung itself — it composes from
-the application's template, creates the message with `verification_id` set, and hands it
-to the sender) · app/db/migrate.py (`messages.verification_id`, additive and NULL for
-every existing row) · app/modem/delivery_dispatch.py
-(`_the_verification_takes_this_outcome`, on `dispatch_delivery`, which is the one door
-all eight of the sender's status writers pass through) · app/modem/manager.py (the sender
-does not re-read the rule for a message the ladder placed) · tests/
-test_the_modem_rung_carries_a_code.py and test_a_verification_owns_its_message.py,
-sixteen mutations bitten, none surviving · the rule re-pointed **after** placement is
-guarded since 22.09.2026 (task 4.1) with its own positive control, and
-`bite-rule-repointed-after-placement.sh` turns four more red — the carve-out absent, the
-carve-out widened to everything, the sender walking past the rule's first rung, and the
-carve-out narrowed to "the rule still names the modem somewhere", which leaves 4.17b's own
-guard green and reddens only the new one ·
-app/verification/probes.py (`_sms_out_probe`, so the rung can be chosen — the owner's
-decision of 21.09.2026) · conf: high]
 
 #### Scenario: The SMS carrying a code fails
 - **WHEN** the message carrying a verification's code is failed or expired by the sender

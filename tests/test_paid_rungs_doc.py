@@ -117,7 +117,7 @@ def test_the_document_names_the_wildcards_as_the_rule_spells_them():
 
 
 def test_the_document_does_not_promise_a_free_second_send():
-    """Measured 20.09.2026 and recorded in `captures/README.md`: the send answered the
+    """Measured 20.09.2026 and recorded in `tests/fixtures/route-sends/README.md`: the send answered the
     *same* `request_cost` as the ability check, an echo of the request's price, and whether
     a second charge was taken is not visible in the samples. The vendor's reference promises
     the second call is free; this gateway has not measured it.

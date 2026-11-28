@@ -2,8 +2,8 @@
 id: doc-10
 title: verification-flash-call
 type: specification
-created_date: '2026-10-08 16:02'
-updated_date: '2026-10-08 16:28'
+created_date: '2026-10-08T16:02:00Z'
+updated_date: '2026-11-28T10:50:28Z'
 ---
 # verification-flash-call Specification
 
@@ -17,8 +17,8 @@ re-measured 08.10 (SG-42): the vendor's `code` report is an honest echo, and the
 production "different digits" rungs were this gateway's sweep comparing it against a code
 the verification had already spent (evidence: `HANDOFF-sg42.md`, control probes v121/v122).
 
-Scope: only the `flash_call` rung and the sweep that settles it. Route selection, the
-check door and the other rungs are not described here.
+Scope: only the `flash_call` rung and the sweep that settles it. The door is
+`phone-verification`, the choice of rung `outbound-routing`.
 
 ## Requirements
 ### Requirement: An authorisation exists whatever `status` said

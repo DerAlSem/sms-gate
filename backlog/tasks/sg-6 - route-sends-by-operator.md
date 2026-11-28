@@ -1,16 +1,20 @@
 ---
 id: SG-6
 title: route-sends-by-operator
-status: Backlog
-assignee: []
+status: Done
+assignee:
+  - '@task/close-migrated'
 created_date: '2026-09-25T11:59:00Z'
-updated_date: '2026-11-28T10:44:40Z'
+updated_date: '2026-11-28T10:51:53Z'
 due_date: '2026-12-05'
 labels:
   - migrated
 dependencies: []
-references:
-  - openspec/changes/route-sends-by-operator
+documentation:
+  - backlog/docs/capabilities/doc-16 - outbound-routing.md
+  - backlog/docs/capabilities/doc-17 - phone-verification.md
+  - backlog/docs/capabilities/doc-5 - outbound-send.md
+  - backlog/docs/capabilities/doc-3 - delivery-dispatch.md
 ordinal: 6000
 ---
 
@@ -4891,4 +4895,18 @@ rather than on code.
 05.11.2026, владелец: работа над шлюзом остановлена, задача отложена до пересмотра 05.12.2026. Ничего не закрыто — состояние на момент паузы сохранено.
 
 28.11, прод (только чтение): flash_call_balance_floor=200 выставлен (1.4a); потолки 100/час и 300/сутки без изменений (1.4b); tg_gateway живьём доставляет (delivered 8, read 11, carried 24); operator_routes МегаФон=[flash_call, tg_gateway]; за 14 дней 3 отказа маршрута на пути /send (gmp_app 2, turbo_route_bot 1); с 01.11 sp_app: 270 верификаций и 160 sms, gmp_app: 57 и 106. Хвост 1.12 — SG-54.
+
+28.11, закрытие по слову владельца: требования заявки влиты в доки (новые outbound-routing doc-16 и phone-verification doc-17; поправки в outbound-send, delivery-dispatch). Аннотации с уликами из дельт в доки не переносились — они в git. Исправлено по коду после поздних задач: исключение tg_user в лестнице, два плейсхолдера и пара приложение+ступень у шаблонов. Нереализованное помечено в доках. Сверка не построчная: нормы, не тронутые поздними коммитами, приняты по прежним аннотациям и зелёному набору (1693 passed). Фикстуры вендоров перенесены в tests/fixtures/route-sends/; bite-скрипты, HANDOFF и свипы — только в git (родитель этого коммита, openspec/changes/route-sends-by-operator/). Открытые пункты tasks.md на момент закрытия: 1.2, 1.4, 1.6, 1.12 (SG-54), 3.2a (SG-6.1), 5.1–5.7, 7.2 (по git сделан коммитом d168f95, галочка не стояла).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Ждёт тебя: потолки платных рунгов 100/час и 300/сутки стоят по умолчанию (1.4b) — настройка твоя; SG-6.1 открыта (приложения должны перейти на дверь верификации).
+
+НЕ проверено отдельной пробой: 5.2–5.4 и 5.7 из tasks.md заявки; дословный образец коллбэка Telegram Gateway не снят (1.6); цена звонка по getInfo не сверена с прайсом (1.4).
+
+Сделано: маршрутизация по оператору и лестница верификации в проде с 22.09; на проде 28.11 flash_call и tg_gateway доставляют. Требования описаны в доках, каталог заявки удалён, фикстуры в tests/.
+
+Найдено: повторный запрос по номеру с открытой проверкой открывает вторую, а не возвращает первую (требование было помечено unbacked и остаётся таким); хвост 1.12 — SG-54.
+<!-- SECTION:FINAL_SUMMARY:END -->

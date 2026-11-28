@@ -109,7 +109,7 @@
 `["tg_gateway","sms_out"]` не роняет обычный текст на модем, если Telegram
 отказал: она отказывает. Смена маршрута на лету запрещена тем же требованием,
 что и повторная попытка, — «A route that cannot be used fails loudly» в
-`openspec/specs/outbound-routing`.
+`backlog/docs/capabilities/` (outbound-routing).
 
 ⚠️ **Правило с платными рунгами отрезает обычные SMS, и расплата боевая.** Ни у
 `tg_gateway`, ни у `flash_call` нет поля под произвольные слова — они везут код, а не текст. Значит

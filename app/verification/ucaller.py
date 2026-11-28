@@ -3,7 +3,7 @@
 The `flash_call` rung's adapter is task 4.17 and waits on samples (task 1.3). What does
 not wait is how the vendor is authenticated, because that is answered by the reference
 alone — read by layers on 22.09.2026 and captured verbatim in the change's
-`captures/ucaller-reference-2026-09-22.md`.
+`tests/fixtures/route-sends/ucaller-reference-2026-09-22.md`.
 
 The vendor accepts the same two values three interchangeable ways: `?key=&service_id=` on
 a GET, both fields in a JSON body, or the header
@@ -53,7 +53,7 @@ def configured_bearer() -> str | None:
 # The wire (task 4.17)
 #
 # Written against the samples captured live on 22.09.2026 on the vendor's own test numbers
-# (`captures/uc-1.3-*.json`) and against the reference read by layers the same day, not
+# (`tests/fixtures/route-sends/uc-1.3-*.json`) and against the reference read by layers the same day, not
 # against either alone. Three things the samples say that the reference does not, and each
 # of them is a line of code here:
 #

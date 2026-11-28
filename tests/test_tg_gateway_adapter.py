@@ -1,7 +1,7 @@
 """The Telegram Gateway adapter, against the samples captured live on 18.09.2026.
 
 Every test that can stand on a capture stands on one: the files in
-`openspec/changes/route-sends-by-operator/captures/` are what the vendor actually
+`tests/fixtures/route-sends/` are what the vendor actually
 answered, and a parser agreeing with the documentation while disagreeing with them is
 the failure this suite exists to catch. Where a capture does not exist — the ability
 check, which is billable and was never called, and the signed callback, which needs a
@@ -23,7 +23,7 @@ import pytest
 from app.verification import tg_gateway as tg
 
 CAPTURES = (Path(__file__).resolve().parent.parent
-            / "openspec" / "changes" / "route-sends-by-operator" / "captures")
+            / "tests" / "fixtures" / "route-sends")
 
 
 def capture(name: str) -> dict:
@@ -75,7 +75,7 @@ def test_verification_status_and_is_refunded_are_absent_and_that_is_not_an_error
 
 
 def test_the_captured_ability_check_parses_and_carries_what_it_cost():
-    """`captures/probe-1.7-check-able.json`, live 20.09.2026 — the first confirmed
+    """`tests/fixtures/route-sends/probe-1.7-check-able.json`, live 20.09.2026 — the first confirmed
     ability check there has ever been, and the first proof that a subscriber who is
     not the account holder is reachable at all. It carries no `delivery_status`,
     because at that moment there is no delivery to report."""
@@ -226,7 +226,7 @@ def test_a_confirmed_ability_check_carries_the_request_id_forward():
 
 
 def test_a_refusal_arrives_on_http_200_and_is_still_a_refusal():
-    """Captured live 20.09.2026 in `captures/ok-false-ACCESS_TOKEN_INVALID.json`: the
+    """Captured live 20.09.2026 in `tests/fixtures/route-sends/ok-false-ACCESS_TOKEN_INVALID.json`: the
     vendor answers a refused request with **HTTP 200** and `ok: false`. A parser that
     decided by status code would read every refusal as a success."""
     async def go():
@@ -269,7 +269,7 @@ def test_an_error_string_the_vendor_never_documented_is_unclassified():
 
 def test_the_captured_decline_is_recognised_as_a_decline():
     """Captured live 20.09.2026 against a real, working number whose owner has no
-    Telegram: `captures/probe-1.7-check-declined.json`. The vendor spells it
+    Telegram: `tests/fixtures/route-sends/probe-1.7-check-declined.json`. The vendor spells it
     `PHONE_NUMBER_NOT_AVAILABLE`, documents it nowhere, and charges nothing for it.
     This is the string the whole ladder turns on. Until it was captured the gateway
     had to read it as unclassified and alert on every ordinary unreachable

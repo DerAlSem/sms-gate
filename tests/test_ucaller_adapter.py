@@ -2,7 +2,7 @@
 """The uCaller adapter, against the samples captured live on 22.09.2026.
 
 Every test that can stand on a capture stands on one. The files in
-`openspec/changes/route-sends-by-operator/captures/uc-1.3-*.json` are what the vendor
+`tests/fixtures/route-sends/uc-1.3-*.json` are what the vendor
 actually answered on its own test numbers, and the three things they say that the
 reference does not are the three this suite exists to hold:
 
@@ -39,7 +39,7 @@ import pytest
 from app.verification import ucaller as uc
 
 CAPTURES = (Path(__file__).resolve().parent.parent
-            / "openspec" / "changes" / "route-sends-by-operator" / "captures")
+            / "tests" / "fixtures" / "route-sends")
 
 
 def capture(name: str) -> dict:
@@ -251,7 +251,7 @@ def test_the_door_never_mints_a_code_the_call_rung_cannot_carry():
 def test_the_number_goes_to_the_vendor_as_a_json_number():
     """SG-29. The same digits as a JSON **string** earn `code 1` ("Invalid request") —
     measured 25.09.2026 on the test number 79000000001, one field changed at a time: the
-    string refused, the number placed (`captures/sg29_probe.py`). The GET form of 1.3 hid
+    string refused, the number placed (`tests/fixtures/route-sends/sg29_probe.py`). The GET form of 1.3 hid
     this, since a query string has no types."""
     seen: list = []
     call("+7 (900) 000-00-01", payload=capture("uc-1.3-initCall-reachable"), seen=seen)

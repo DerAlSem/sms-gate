@@ -73,8 +73,7 @@ def test_the_narrowed_requirement_exists_exactly_once_and_is_findable():
     assert blocks, (
         f"no live spec and no open change carries the requirement this sweep implements.\n"
         f"Looked for the heading, verbatim:\n  {HEADING}\n"
-        f"If it was renamed, this guard and `openspec/changes/route-sends-by-operator/"
-        f"tasks.md` task 7.2 have to follow it. If it was dropped, then "
+        f"If it was renamed, this guard has to follow it. If it was dropped, then "
         f"`_end_verifications_whose_route_died` is implementing a norm nobody holds.")
     assert len(blocks) == 1, (
         "two open deltas carry the same requirement; whichever archives second wins, "

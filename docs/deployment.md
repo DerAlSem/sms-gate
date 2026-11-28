@@ -562,7 +562,7 @@ against the uplink's own detection threshold — about ninety seconds — not ag
 
 All of these are installed by hand. A deploy updates this repository on the box and does not
 touch them — which has already produced changes that were committed, deployed and inert at
-the same time. See `openspec/changes/` for the work item.
+the same time. `deploy/install-units.sh` lists what a push does install.
 
 ### Administrative access during an outage
 

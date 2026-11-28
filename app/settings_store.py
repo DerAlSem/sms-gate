@@ -209,7 +209,7 @@ SETTINGS_SPEC: list[Spec] = [
     # in a JSON body, or the header `Authorization: Bearer <key>.<service_id>` — and the
     # cabinet hands the two values over separately, under "Мои сервисы". Reference read
     # 22.09.2026; captured in the change's
-    # `captures/ucaller-reference-2026-09-22.md`.
+    # `tests/fixtures/route-sends/ucaller-reference-2026-09-22.md`.
     #
     # 🔴 The joined bearer was the spec's reading until that read, and storing it would
     # have put the dot in the owner's hands. A bearer whose separator is missing or

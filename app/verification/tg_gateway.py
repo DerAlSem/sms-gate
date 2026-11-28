@@ -1,7 +1,7 @@
 """The Telegram Gateway rung: our code, carried to a subscriber reachable in Telegram.
 
 Written against the samples captured live on 18.09.2026 and 20.09.2026 and kept in
-`openspec/changes/route-sends-by-operator/captures/`, not against the documentation
+`tests/fixtures/route-sends/`, not against the documentation
 alone. Five things the captures say that the reference does not, and each of them is a
 line of code here:
 
@@ -94,7 +94,7 @@ UNCLASSIFIED = "unclassified"    # `ok: false` with an error string we cannot pl
 # The error strings we can place. The vendor's reference documents exactly one of them
 # and names none at all for "this subscriber is not in Telegram" — the decline the
 # whole ladder is built on. `PHONE_NUMBER_NOT_AVAILABLE` is therefore not read out of
-# any document: it was captured live on 20.09.2026 (`captures/probe-1.7-check-
+# any document: it was captured live on 20.09.2026 (`tests/fixtures/route-sends/probe-1.7-check-
 # declined.json`) against a real, working number whose owner has no Telegram, and it
 # cost nothing, as a decline must.
 #

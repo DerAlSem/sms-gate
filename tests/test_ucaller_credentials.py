@@ -4,7 +4,7 @@
 The vendor takes the same two values — a per-service secret key and a service id — in
 three interchangeable ways, and the header form joins them with a dot:
 `Authorization: Bearer <key>.<service_id>` (reference read 22.09.2026, captured in
-`openspec/changes/route-sends-by-operator/captures/ucaller-reference-2026-09-22.md`).
+`tests/fixtures/route-sends/ucaller-reference-2026-09-22.md`).
 
 The spec used to call that "a single bearer string" and would have had the owner paste the
 joined value. Two halves are stored instead, and the reason is a failure mode rather than
