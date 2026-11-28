@@ -3,7 +3,7 @@ id: doc-15
 title: inbound-reachability
 type: specification
 created_date: '2026-11-28T10:48:09Z'
-updated_date: '2026-11-28T10:48:09Z'
+updated_date: '2026-11-28T11:47:21Z'
 ---
 # inbound-reachability Specification
 
@@ -192,8 +192,8 @@ Retirement SHALL NOT disturb the other hostnames the same server answers for.
 
 [unbacked · the soak is over — four real failovers by 2026-11-28 — and the direct path is
 still configured on the house: a public server block for the hostname on 80 and 443 beside
-the tunnel one. Read from the config on 2026-11-28, not probed with a request. · SG-5 tasks
-10.3–10.6]
+the tunnel one. Read from the config on 2026-11-28, not probed with a request. · SG-55,
+the former SG-5 tasks 10.3–10.6]
 
 #### Scenario: During the soak
 - **WHEN** the tunnel is newly in service
