@@ -3,7 +3,7 @@ id: doc-15
 title: inbound-reachability
 type: specification
 created_date: '2026-11-28T10:48:09Z'
-updated_date: '2026-12-08T10:03:08Z'
+updated_date: '2026-12-08T10:09:57Z'
 ---
 # inbound-reachability Specification
 
@@ -385,3 +385,7 @@ learns about neither.
 #### Scenario: Two sources fail at once
 - **WHEN** the uplink and the inbound path both fail in the same window
 - **THEN** neither one's alerts suppress the other's
+
+#### Scenario: Two senders run at the same moment
+- **WHEN** an alert is raised while another sender, or the periodic drain, is delivering from the spool
+- **THEN** each alert is delivered exactly once, in the order raised, and queueing the new one does not wait for the network

@@ -61,7 +61,7 @@ def run(bin_dir, tmp_path, **overrides):
     e.pop("ALERT_RELAY_BASE", None)
     e.update({k: str(v) for k, v in overrides.items()})
     return subprocess.run(
-        ["sh", str(CHECK)], env=e, capture_output=True, text=True, timeout=30
+        ["bash", str(CHECK)], env=e, capture_output=True, text=True, timeout=30
     )
 
 

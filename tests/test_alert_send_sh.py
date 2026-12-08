@@ -7,6 +7,7 @@ been lost — kept posting directly. Three copies of a delivery path is the bug.
 tests is the fix, and the tests are what stop the next fix from reaching two thirds of it.
 """
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -222,3 +223,89 @@ def test_multiline_text_survives_the_spool(env):
     r = run(env, "--drain")
     assert r.returncode == 0, r.stderr
     assert spool_lines(env) == []
+
+
+# --- more than one sender at once ---
+
+# The house has several: the watchdogs raise, and the uplink watchdog drains every 30s. On
+# 2026-12-08 two of them met and one alert arrived twice.
+needs_flock = pytest.mark.skipif(shutil.which("flock") is None, reason="flock is Linux's")
+
+
+def slow_curl(env, seconds=0.5):
+    """The same fake curl, but a send takes long enough for another sender to arrive."""
+    curl = env["bin"] / "curl"
+    curl.write_text(curl.read_text().replace("#!/bin/sh\n", f"#!/bin/sh\nsleep {seconds}\n"))
+
+
+def start(env, *args):
+    e = dict(os.environ)
+    e["PATH"] = f"{env['bin']}:{e['PATH']}"
+    e.update(
+        ALERT_BOT_TOKEN="TOK",
+        ALERT_CHAT_ID="CHAT",
+        ALERT_RELAY_BASE=RELAY,
+        ALERT_ENV_FILE=str(env["tmp"] / "nonexistent.env"),
+        ALERT_SPOOL=str(env["spool"]),
+    )
+    return subprocess.Popen(
+        ["sh", str(SENDER), *args], env=e, stderr=subprocess.PIPE, text=True
+    )
+
+
+def finish(*procs):
+    for p in procs:
+        _, err = p.communicate(timeout=30)
+        assert p.returncode == 0, err
+        assert "No such file" not in err
+
+
+@needs_flock
+def test_a_drain_meeting_a_sender_does_not_send_twice(env):
+    slow_curl(env)
+    first = start(env, "alert one")
+    time.sleep(0.2)
+    finish(first, start(env, "--drain"))
+    assert payloads(env).count("alert one") == 1
+    assert spool_lines(env) == []
+
+
+@needs_flock
+def test_two_senders_at_once_deliver_each_alert_once(env):
+    slow_curl(env)
+    first = start(env, "alert one")
+    time.sleep(0.2)
+    finish(first, start(env, "alert two"))
+    body = payloads(env)
+    assert body.count("alert one") == 1
+    assert body.count("alert two") == 1
+    assert body.index("alert one") < body.index("alert two")
+    assert spool_lines(env) == []
+
+
+@needs_flock
+def test_queueing_does_not_wait_for_the_network(env):
+    slow_curl(env, 2)
+    first = start(env, "alert one")
+    time.sleep(0.3)
+    second = start(env, "alert two")
+    time.sleep(0.3)
+    queued = env["spool"].read_text()
+    finish(first, second)
+    assert "alert two" in queued
+
+
+def test_a_spool_that_cannot_be_written_does_not_swallow_the_alert(env):
+    """The queue is the safety net, not the only way out: with nowhere to queue it, the
+    alert is still sent, and if it cannot be sent either the caller is not told it left."""
+    (env["tmp"] / "not-a-dir").write_text("")
+    spool = env["tmp"] / "not-a-dir" / "spool"
+
+    r = run(env, "hello", ALERT_SPOOL=spool)
+    assert r.returncode == 0, r.stderr
+    assert "hello" in payloads(env)
+
+    fail(env, "relay.invalid", "api.telegram.org")
+    r = run(env, "nowhere to go", ALERT_SPOOL=spool)
+    assert r.returncode == 2
+    assert "nowhere to go" in r.stderr

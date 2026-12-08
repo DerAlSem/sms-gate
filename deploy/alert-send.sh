@@ -29,6 +29,7 @@ SPOOL="${ALERT_SPOOL:-/var/lib/sms-gate/alert-spool}"
 SPOOL_MAX="${ALERT_SPOOL_MAX:-50}"
 ENV_FILE="${ALERT_ENV_FILE:-/opt/sms-gate/.env}"
 AGE_NOTE_AFTER=60
+LOCK_WAIT="${ALERT_LOCK_WAIT:-90}"
 
 log() { logger -t sms-gate-alert "$*" 2>/dev/null || true; echo "sms-gate-alert: $*" >&2; }
 
@@ -68,14 +69,54 @@ deliver() {
     return 1
 }
 
-hold() {
+# Several senders run at once — the watchdogs raise, the uplink watchdog drains every 30s —
+# and on 2026-12-08 two met and delivered one alert twice. Two locks, because the two things
+# they guard take very different time: the file (fd 8, held for a write) and the delivering
+# (fd 9, held across the network). Queueing therefore never waits on a send.
+# Without flock, or with a spool nobody here can write, the sender runs unlocked rather than
+# not at all: a duplicate is a smaller fault than silence.
+locking=0
+open_locks() {
+    command -v flock >/dev/null 2>&1 || return 0
     mkdir -p "$(dirname "$SPOOL")" 2>/dev/null || true
-    printf '%s %s\n' "$(date +%s)" "$(encode "$1")" >> "$SPOOL" 2>/dev/null || return 0
+    ( : >> "$SPOOL.lock" && : >> "$SPOOL.drain" ) 2>/dev/null || return 0
+    exec 8>> "$SPOOL.lock" 9>> "$SPOOL.drain"
+    locking=1
+}
+spool_lock()   { [ "$locking" = 0 ] || flock 8; }
+spool_unlock() { [ "$locking" = 0 ] || flock -u 8; }
+
+append() {
+    printf '%s %s\n' "$(date +%s)" "$(encode "$1")" >> "$SPOOL" 2>/dev/null || return 1
     # Bounded, because a spool that grows without limit is a second fault: on a long outage it
     # becomes the thing that fills the disk the gateway keeps its database on.
     if [ "$(wc -l < "$SPOOL" 2>/dev/null || echo 0)" -gt "$SPOOL_MAX" ]; then
         tail -n "$SPOOL_MAX" "$SPOOL" > "$SPOOL.trim" 2>/dev/null && mv "$SPOOL.trim" "$SPOOL"
     fi
+    return 0
+}
+
+hold() {
+    mkdir -p "$(dirname "$SPOOL")" 2>/dev/null || true
+    spool_lock
+    rc=0
+    append "$1" || rc=1
+    spool_unlock
+    return "$rc"
+}
+
+# Takes the delivered record off the head of the file as it is *now*: others may have queued
+# behind it meanwhile. A head that is no longer this record was trimmed away, and there is
+# nothing to remove. Failing to rewrite stops the drain — otherwise the same record would be
+# sent for as long as the disk stayed full.
+forget() {
+    spool_lock
+    rc=0
+    if [ "$(head -n 1 "$SPOOL")" = "$1" ]; then
+        { tail -n +2 "$SPOOL" > "$SPOOL.next" && mv "$SPOOL.next" "$SPOOL"; } || rc=1
+    fi
+    spool_unlock
+    return "$rc"
 }
 
 # Stamped with its age, because a late alert read without one is read as current — and sends
@@ -87,32 +128,27 @@ with_age() {
         "$(( age / 60 ))" "$(date -d "@$1" '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || echo "$1")" "$2"
 }
 
+# One record at a time from the head, stopping at the first that will not go: the rest are
+# newer, and reordering an incident is worse than delaying it.
 drain() {
-    [ -s "$SPOOL" ] || return 0
-    stuck=0
-    : > "$SPOOL.next"
-    while IFS= read -r line; do
-        [ -n "$line" ] || continue
-        # Once one send fails the rest stay held: they are older, and reordering an incident is
-        # worse than delaying it.
-        if [ "$stuck" = 1 ]; then
-            printf '%s\n' "$line" >> "$SPOOL.next"
-            continue
+    while [ -s "$SPOOL" ]; do
+        spool_lock
+        line=$(head -n 1 "$SPOOL")
+        spool_unlock
+        if [ -n "$line" ]; then
+            stamp=${line%% *}
+            body=$(decode "${line#* }")
+            deliver "$(with_age "$stamp" "$body")" || return 1
         fi
-        stamp=${line%% *}
-        body=$(decode "${line#* }")
-        if deliver "$(with_age "$stamp" "$body")"; then
-            continue
-        fi
-        stuck=1
-        printf '%s\n' "$line" >> "$SPOOL.next"
-    done < "$SPOOL"
-    mv "$SPOOL.next" "$SPOOL"
-    [ "$stuck" = 1 ] && return 1
+        forget "$line" || return 1
+    done
     return 0
 }
 
 if [ "${1:-}" = "--drain" ]; then
+    open_locks
+    # Someone is already delivering; the heartbeat has nothing to add.
+    [ "$locking" = 0 ] || flock -n 9 || exit 0
     drain
     exit $?
 fi
@@ -133,6 +169,15 @@ fi
 
 # Held first and delivered from the spool, so the ordinary path and the recovery path are the
 # same code. Anything already waiting goes out ahead of this, in the order it was raised.
-hold "$TEXT"
+open_locks
+if ! hold "$TEXT"; then
+    # Nowhere to keep it, so this is the only attempt it gets.
+    deliver "$TEXT" && exit 0
+    log "could not queue or send; would have said: $TEXT"
+    exit 2
+fi
+# Wait for whoever is delivering, then look again: they may have finished just before this
+# record landed. Giving up leaves it queued, which is what exit 1 means.
+[ "$locking" = 0 ] || flock -w "$LOCK_WAIT" 9 || exit 1
 drain
 exit $?
