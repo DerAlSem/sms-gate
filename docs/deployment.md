@@ -556,6 +556,7 @@ against the uplink's own detection threshold — about ninety seconds — not ag
 |---|---|---|
 | `edge.example.com` | TLS, server block for the hostname | `deploy/nginx/mprz-gateway.example.com.conf` |
 | `edge.example.com` | Relay carrying the house's alerts to Telegram | `deploy/nginx/edge-alert-relay.conf` |
+| `edge.example.com` | systemd drop-in: nginx retries a failed start | `deploy/nginx/edge-nginx-restart.conf` |
 | `edge.example.com` | Checks the hostname answers, from outside | `deploy/reachability/` |
 | house | Answers on the tunnel address | `deploy/nginx/house-gateway-tunnel.conf` |
 | house | Checks the tunnel *carries* | `deploy/wg-watchdog/` |

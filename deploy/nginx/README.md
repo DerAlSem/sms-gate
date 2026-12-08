@@ -9,6 +9,7 @@ obvious from the other.
 | `mprz-gateway.example.com.conf` | `edge.example.com` | Terminates TLS, proxies over the tunnel |
 | `house-gateway-tunnel.conf` | the house | Answers on the tunnel address, proxies to uvicorn |
 | `edge-alert-relay.conf` | `edge.example.com` | Carries the house's alerts to Telegram when its own carrier cannot |
+| `edge-nginx-restart.conf` | `edge.example.com` | systemd drop-in: nginx tries again after a failed start |
 
 ## These carry placeholder values — do not install them as they stand
 
@@ -39,6 +40,14 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 `nginx -t` as its own step, before the reload. On the far end a broken configuration takes every live site there down, not one.
+
+## The relay must not be able to stop nginx
+
+`edge.example.com` serves other sites from the same nginx. A hostname written straight into
+`proxy_pass` is resolved at start, so a resolver that is restarting at that moment fails the
+whole configuration. The relay therefore names the vendor through a variable and a
+`resolver`, and the drop-in makes systemd retry a start that failed for any reason. Keep
+both when editing: the first removes this cause, the second covers the ones not yet met.
 
 ## Why the relay sits on port 80
 

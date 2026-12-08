@@ -3,7 +3,7 @@ id: doc-13
 title: outbound-reachability
 type: specification
 created_date: '2026-11-28T10:41:17Z'
-updated_date: '2026-11-28T10:41:37Z'
+updated_date: '2026-12-08T04:58:32Z'
 ---
 # outbound-reachability Specification
 
@@ -132,3 +132,29 @@ unit state, a non-zero exit, a file the operator's checks already read.
 #### Scenario: Credentials are present but no route works
 - **WHEN** an alert is raised, credentials exist, and neither the relay nor the direct route answers
 - **THEN** the alert is held for later delivery rather than reported as a configuration fault
+
+### Requirement: The relay cannot take down the machine that carries it
+
+The far end serves other sites from the same web server as the relay. The relay SHALL look
+up a vendor hostname when a request arrives and never while the configuration is loaded, so
+that a resolver that is not answering costs the relay a 502 and costs nothing else. The path
+and query SHALL reach the vendor as the caller sent them, with the `/gatewayapi/` prefix
+stripped.
+
+The web server's unit SHALL try again after a failed start, the configuration check before
+it included, and SHALL NOT give up after a number of attempts.
+
+Observed on 8 December 2026: an unattended upgrade restarted the web server and the system
+resolver in the same second, the relay's upstream name did not resolve, and every site on
+the machine stayed down for an hour and three quarters, until started by hand.
+
+Both files are installed by hand: `deploy/nginx/edge-alert-relay.conf` and
+`deploy/nginx/edge-nginx-restart.conf`.
+
+#### Scenario: The resolver is down when the web server starts
+- **WHEN** the web server starts and the vendor's names do not resolve
+- **THEN** it starts and serves every other site, and only calls through the relay fail
+
+#### Scenario: A start fails for any other reason
+- **WHEN** a start of the web server fails
+- **THEN** it is attempted again until it succeeds, with nobody acting
