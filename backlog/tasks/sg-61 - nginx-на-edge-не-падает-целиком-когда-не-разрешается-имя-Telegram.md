@@ -1,11 +1,11 @@
 ---
 id: SG-61
 title: nginx на edge не падает целиком, когда не разрешается имя Telegram
-status: In Progress
+status: Done
 assignee:
   - '@worktree-nginx-tg-resolve'
 created_date: '2026-12-08T04:50:54Z'
-updated_date: '2026-12-08T04:58:49Z'
+updated_date: '2026-12-08T06:21:14Z'
 labels: []
 dependencies: []
 type: bug
@@ -24,7 +24,7 @@ ordinal: 61000
 - [x] #2 Релей разрешает имена Telegram во время запроса; пути и параметры доходят до вендора так же, как раньше, префикс /gatewayapi/ срезается
 - [x] #3 Юнит nginx после неудачного старта (включая падение ExecStartPre) поднимается сам и не исчерпывает лимит запусков
 - [x] #4 Описана по факту сшивка: релей на edge в доке capability
-- [ ] #5 Конфиг и drop-in применены владельцем на сервере, релей с дома отвечает
+- [x] #5 Конфиг и drop-in применены владельцем на сервере, релей с дома отвечает
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -46,3 +46,11 @@ ordinal: 61000
 
 Ревью (low): предложен ipv6=off; отклонено — с mprz оба вендора по v6 отвечают (3/3), старый конфиг тоже брал оба семейства. Без push: ветка worktree-nginx-tg-resolve.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Ждёт тебя: проверить чат алертов (08.12 06:05 и 06:09 МСК) и решить, нужен ли сторож gmplus.ru с домашнего сервера. НЕ проверено: старт nginx на mprz при мёртвом резолвере — проверен только в локальном контейнере.
+Сделано: релей разрешает имена Telegram при запросе; drop-in restart.conf перезапускает nginx после сбоя. Применено на mprz 08.12 09:20 МСК; из дома Bot API отвечает 401 вендора, /gatewayapi/ — ACCESS_TOKEN_REQUIRED.
+Найдено: оба сторожа отказ увидели, но gmplus.ru в их сообщениях не назван.
+<!-- SECTION:FINAL_SUMMARY:END -->
