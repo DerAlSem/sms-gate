@@ -122,4 +122,43 @@ def test_a_dead_gateway_fails_the_check_with_the_relay_healthy(tmp_path):
     r = run(bin_dir, tmp_path, ALERT_RELAY_BASE=RELAY)
     assert r.returncode == 1
     assert urls(calls)[0] == PROBE
-    assert "answered by something other than the gateway" in r.stderr
+    assert "answered by something else" in r.stderr
+
+
+def fake_sender(tmp_path, *, code=0):
+    """Stands in for sms-gate-alert: records what it was handed, exits as told."""
+    sender = tmp_path / "sender"
+    said = tmp_path / "said"
+    sender.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$1\" >> {said}\nexit {code}\n")
+    sender.chmod(0o755)
+    return sender, said
+
+
+def test_with_a_sender_the_alert_is_handed_to_it_and_names_the_host(tmp_path):
+    """On the house the alert must outlive the outage that stops it leaving, so it goes
+    through the sender that keeps a spool, not through this script's own curl."""
+    sender, said = fake_sender(tmp_path)
+    bin_dir, calls, _args = make_env(tmp_path, probe_code="000")
+    r = run(bin_dir, tmp_path, ALERT_SENDER=sender, ALERT_BOT_TOKEN="", ALERT_CHAT_ID="")
+    assert r.returncode == 1
+    assert "gw.test is unreachable" in said.read_text()
+    assert urls(calls) == [PROBE], "delivery belongs to the sender"
+
+
+def test_the_recovery_goes_through_the_sender_too(tmp_path):
+    sender, said = fake_sender(tmp_path)
+    bin_dir, _calls, _args = make_env(tmp_path, probe_code="000")
+    run(bin_dir, tmp_path, ALERT_SENDER=sender)
+    bin_dir, _calls, _args = make_env(tmp_path)
+    r = run(bin_dir, tmp_path, ALERT_SENDER=sender)
+    assert r.returncode == 0
+    assert "gw.test is reachable again" in said.read_text()
+
+
+def test_a_sender_that_did_not_take_the_alert_leaves_its_text_in_the_log(tmp_path):
+    sender, _said = fake_sender(tmp_path, code=2)
+    bin_dir, _calls, _args = make_env(tmp_path, probe_code="000")
+    r = run(bin_dir, tmp_path, ALERT_SENDER=sender)
+    assert r.returncode == 1
+    assert "sender exit 2" in r.stderr
+    assert "gw.test is unreachable" in r.stderr

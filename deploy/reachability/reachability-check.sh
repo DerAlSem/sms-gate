@@ -12,6 +12,10 @@
 # is nobody left to be affected and no way for it to go unnoticed. Every other failure this
 # change introduces is visible from here.
 #
+# The same script has a second life on the house, watching a site the edge machine serves
+# (site-check.service). There the failure domain is the edge, so it watches from outside it
+# too — and it hands alerts to ALERT_SENDER, because the relay is on the machine that is down.
+#
 # A 200 is not enough. A publishing front end answers its own error page when it cannot
 # reach the origin, and a name that answers with somebody else's error is a name that
 # answers. So the body has to carry a marker only the application produces.
@@ -67,6 +71,15 @@ send_via() {
 
 notify() {
     local text="$1"
+    # Where the machine has a sender with a spool, delivery is its business: an alert that
+    # cannot leave is held there instead of being lost here. Exit 1 is "held", anything
+    # else non-zero means the text went nowhere and the log is its only copy.
+    if [ -n "${ALERT_SENDER:-}" ]; then
+        local rc=0
+        "$ALERT_SENDER" "$text" || rc=$?
+        [ "$rc" -le 1 ] || log "sender exit $rc; would have said: $text"
+        return 0
+    fi
     [ -n "$TOKEN" ] && [ -n "$CHAT" ] || { log "no alert credentials; would have said: $text"; return 0; }
     for base in "${RELAY%/}" "https://api.telegram.org"; do
         [ -n "$base" ] || continue
@@ -101,7 +114,7 @@ elif [ "$code" != "200" ]; then
 elif ! printf '%s' "$body" | grep -qF "$MARKER"; then
     # The dangerous case, and the reason a status code alone is not the check: something
     # answered, so the name looks alive, but it was not the gateway.
-    reason="HTTP 200 without the application's own marker — answered by something other than the gateway"
+    reason="HTTP 200 without the application's own marker — answered by something else"
 fi
 
 # ---------------------------------------------------------------- act

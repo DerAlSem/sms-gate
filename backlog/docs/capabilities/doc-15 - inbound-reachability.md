@@ -3,7 +3,7 @@ id: doc-15
 title: inbound-reachability
 type: specification
 created_date: '2026-11-28T10:48:09Z'
-updated_date: '2026-11-28T11:47:21Z'
+updated_date: '2026-12-08T10:03:08Z'
 ---
 # inbound-reachability Specification
 
@@ -137,6 +137,27 @@ An observer inside the failure domain cannot report the failure domain being unr
 #### Scenario: Nothing is wrong
 - **WHEN** the gateway is reachable
 - **THEN** the check passes without producing noise
+
+### Requirement: A site published by the far end is watched from the house, by name
+
+The house SHALL check a public site the far end serves, and the alert about it SHALL name
+that site. An alert naming the gateway or the relay does not tell the reader that the sites
+are down: on 2026-12-08 the far end's web server was down for 100 minutes, both watchers
+reported it within minutes, and neither message could be read that way.
+
+The check runs the same script as the gateway's, as a second instance (`site-check.timer`,
+every 60 seconds, three failures before alerting) with its own state and marker. Its alerts
+SHALL go through the house's sender with a spool, because the relay lives on the machine
+being watched. The instance cannot tell the house losing every uplink from the site being
+down.
+
+#### Scenario: The far end stops serving the site
+- **WHEN** three checks in a row get no answer, a non-200, or a page without the site's marker
+- **THEN** the operator is told the site by name that it is unreachable, and later by name that it is back
+
+#### Scenario: No route can carry the alert
+- **WHEN** neither the relay nor the direct route answers
+- **THEN** the alert is held and delivered later, stamped with its delay
 
 ### Requirement: The tunnel joins two endpoints, not two networks
 

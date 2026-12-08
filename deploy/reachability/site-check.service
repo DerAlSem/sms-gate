@@ -1,0 +1,15 @@
+[Unit]
+Description=Is the public site reachable, seen from the house
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# URL, HOSTNAME_CHECKED and MARKER live on the machine, not in the repository.
+EnvironmentFile=/etc/site-check.env
+# Its own state: the failure counter must not be shared with another instance.
+Environment=STATE_FILE=/run/site-check.state
+# The alert must survive the outage: when the edge is down the relay is down with it, and
+# the sender holds what neither route can carry.
+Environment=ALERT_SENDER=/usr/local/sbin/sms-gate-alert
+ExecStart=/usr/local/sbin/reachability-check

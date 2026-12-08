@@ -66,6 +66,34 @@ three times to see the alert fire, since one bad check is not an outage.
 | `REMIND_EVERY` | 60 | While it stays broken: one reminder an hour, not one a minute. |
 | `CERT_WARN_DAYS` | 14 | The certificate here began as a copy of the house's, as a bridge across the cutover. Unreplaced, it expires quietly. |
 
+## Second instance: a site on the edge, watched from the house
+
+The check above names the gateway. When the edge machine's web server dies, every site it
+publishes dies with it, and an alert about the gateway does not say so. `site-check.service`
+and `.timer` run the same script on the house against one of those sites, so the message
+carries the site's own name.
+
+It differs in three settings: its own `STATE_FILE`, its own marker, and `ALERT_SENDER`
+pointing at `sms-gate-alert` — the relay lives on the machine being watched, so an alert may
+have to wait in the sender's spool. The sender reads its own credentials; none go here.
+
+```sh
+sudo install -m 755 reachability-check.sh /usr/local/sbin/reachability-check
+sudo install -m 644 site-check.service site-check.timer /etc/systemd/system/
+sudo tee /etc/site-check.env >/dev/null <<'ENVEOF'
+URL=https://site.example.com/
+HOSTNAME_CHECKED=site.example.com
+MARKER=<title>Example
+ENVEOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now site-check.timer
+```
+
+Installed by hand: a deploy does not update these copies.
+
+If the house itself loses both uplinks, this instance reports the site unreachable — it
+cannot tell the two apart. That alert arrives late, stamped with its delay.
+
 ## What it depends on
 
 Telegram, which on this machine is reached through a tunnel of its own. If that tunnel dies
